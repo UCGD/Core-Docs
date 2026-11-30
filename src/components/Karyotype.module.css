@@ -1,0 +1,19 @@
+.wrap {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 78%;
+  z-index: -1;
+  pointer-events: none;
+  opacity: .12;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 45%), linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent);
+  -webkit-mask-composite: source-in;
+          mask-image: linear-gradient(180deg, transparent 0%, #000 45%), linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent);
+          mask-composite: intersect;
+}
+.svg { width: 100%; height: 100%; }
+.body { fill: #9fc9cc; }
+.band { fill: #3b6f78; }
+.bandDark { fill: #16363c; }
+.centromere { fill: #c02137; opacity: .9; }
+.label { fill: #9fc9cc; font: 10px var(--ifm-font-family-monospace); text-anchor: middle; }
+@media (max-width: 996px) { .wrap { opacity: .1; height: 60%; } }
