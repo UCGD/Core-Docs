@@ -6,6 +6,7 @@
 import React from 'react';
 import Layout from '@theme/Layout';
 import Link from '@docusaurus/Link';
+import PipelineStages from '../components/PipelineStages';
 import EstimatorCards from '../components/EstimatorCards';
 import Icon from '../components/Icons';
 import DnaHelix from '../components/DnaHelix';
@@ -139,38 +140,12 @@ function Track() {
   );
 }
 
-/* ---------- Pipeline ---------- */
-const STAGES = [
-  {k: 'Input', f: 'FASTQ · BAM · CRAM', t: 'Sequencer output or existing alignments', to: '/docs/UCGD-Pipeline/introduction'},
-  {k: 'Align & QC', f: 'CRAM', t: 'fastp, alignstats, peddy, goleft', to: '/docs/UCGD-Pipeline/version_3'},
-  {k: 'Call', f: 'gVCF', t: 'DeepVariant per sample, plus Manta and Smoove SVs', to: '/docs/UCGD-Pipeline/version_3'},
-  {k: 'Joint genotype', f: 'VCF', t: 'GLnexus across the cohort and background samples', to: '/docs/UCGD-Pipeline/version_3'},
-  {k: 'Annotate', f: 'VCF', t: 'VEP and Calypso post-processing', to: '/docs/UCGD-Cloud/ucgd_calypso_pipeline_guide'},
-  {k: 'Mosaic', f: 'Project', t: 'Results delivered for review and analysis', to: '/docs/UCGD-Pipeline/version_4'},
-];
-function Pipeline() {
-  return (
-    <ol className={styles.pipe}>
-      {STAGES.map((s, i) => (
-        <li key={s.k} className={styles.stage}>
-          <Link to={s.to} className={styles.stageCard}>
-            <span className={styles.stageNum}>{String(i + 1).padStart(2, '0')}</span>
-            <span className={styles.stageName}>{s.k}</span>
-            <span className={styles.stageFile}>{s.f}</span>
-            <span className={styles.stageText}>{s.t}</span>
-          </Link>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
 /* ---------- Docs as a directory listing ---------- */
 const TREE = [
   ['CHPC_Guide/', 16, 'Accounts, environment, Slurm, job limits, transfers, Globus, Rclone', '/docs/CHPC_Guide/Getting_Started_at_CHPC'],
-  ['UCGD-Pipeline/', 4, 'How projects move from reads to variants, by version', '/docs/UCGD-Pipeline/introduction'],
+  ['UCGD-Pipeline/', 12, 'The pipeline introduction and every Nextflow entry workflow', '/docs/UCGD-Pipeline/introduction'],
   ['UCGD-Cloud/', 4, 'AWS ParallelCluster, Nextflow, ECR and EFS', '/docs/UCGD-Cloud/version_1'],
-  ['UCGD-Projects/', 1, 'Setting up a new project', '/docs/UCGD-Projects/setup'],
+  ['UCGD-Projects/', 1, 'Project setup from Mosaic request to completed processing', '/docs/UCGD-Projects/setup'],
   ['Public-Datasets/', 2, 'GIAB / NIST truth sets and 1000 Genomes Phase 3', '/docs/Public-Datasets/NIST'],
 ];
 function DocTree() {
@@ -231,10 +206,10 @@ export default function HomeGenomics() {
           <div className="container">
             <div className={styles.head}>
               <p className={styles.kicker}>// the pipeline</p>
-              <h2>From reads to reviewed variants</h2>
-              <p>Every UCGD project follows the same automated path, orchestrated with Nextflow inside the CHPC Protected Environment.</p>
+              <h2>Ten entry workflows, one pipeline</h2>
+              <p>The UCGD Pipeline runs short reads, Oxford Nanopore, PacBio HiFi and RNA-seq through Nextflow inside the CHPC Protected Environment. Open any entry in the pipeline explorer for its step diagram, commands and outputs.</p>
             </div>
-            <Pipeline />
+            <PipelineStages tone="dark" />
             <Track />
           </div>
         </section>

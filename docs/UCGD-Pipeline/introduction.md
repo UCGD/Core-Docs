@@ -1,3 +1,7 @@
+---
+sidebar_position: 1
+---
+
 # Introduction
 
 The UCGD-Pipeline is our fully automated processing pipeline which, at a high level, does the following:

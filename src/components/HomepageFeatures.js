@@ -11,8 +11,8 @@ const SECTIONS = [
   },
   {
     icon: 'pipeline', tone: 'green', title: 'UCGD Pipeline', to: '/docs/UCGD-Pipeline/introduction',
-    text: 'How projects move from FASTQ to analysis-ready variants, version by version.',
-    links: [['Introduction', '/docs/UCGD-Pipeline/introduction'], ['Version 4', '/docs/UCGD-Pipeline/version_4']],
+    text: 'How projects move from raw reads to analysis-ready results, across ten Nextflow entry workflows.',
+    links: [['Introduction', '/docs/UCGD-Pipeline/introduction'], ['Entry workflows', '/docs/UCGD-Pipeline/entrypoints'], ['Pipeline explorer', '/pipeline']],
   },
   {
     icon: 'cloud', tone: 'purple', title: 'UCGD Cloud', to: '/docs/UCGD-Cloud/version_1',
@@ -21,7 +21,7 @@ const SECTIONS = [
   },
   {
     icon: 'folder', tone: 'red', title: 'UCGD Projects', to: '/docs/UCGD-Projects/setup',
-    text: 'Setting up a new project with the UCGD core.',
+    text: 'Setting up a project in Mosaic, from request and attributes to submitted processing.',
     links: [['Project setup', '/docs/UCGD-Projects/setup']],
   },
   {

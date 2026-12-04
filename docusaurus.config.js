@@ -64,6 +64,7 @@ const config = {
             position: 'left',
             label: 'Documentation',
           },
+          {to: '/pipeline', label: 'Pipeline', position: 'left'},
           {to: '/estimators', label: 'Estimators', position: 'left'},
           {
             href: 'https://github.com/UCGD/Core-Docs',
@@ -82,6 +83,7 @@ const config = {
               {label: 'Overview', to: '/docs/Homepage'},
               {label: 'Getting started at CHPC', to: '/docs/CHPC_Guide/Getting_Started_at_CHPC'},
               {label: 'UCGD Pipeline', to: '/docs/UCGD-Pipeline/introduction'},
+              {label: 'Pipeline explorer', to: '/pipeline'},
               {label: 'UCGD Cloud', to: '/docs/UCGD-Cloud/version_1'},
             ],
           },

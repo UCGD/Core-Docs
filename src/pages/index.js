@@ -92,9 +92,10 @@ export default function Home() {
       <main>
         <section className={styles.section}>
           <div className="container">
-            <SectionHead kicker="The pipeline" title="From reads to reviewed variants">
-              Every UCGD project follows the same automated path, orchestrated with Nextflow inside the CHPC Protected
-              Environment.
+            <SectionHead kicker="The pipeline" title="Ten entry workflows, one pipeline">
+              The UCGD Pipeline runs short reads, Oxford Nanopore, PacBio HiFi and RNA-seq through Nextflow inside the
+              CHPC Protected Environment. Open any entry in the pipeline explorer for its step diagram, commands and
+              outputs, or read its full reference.
             </SectionHead>
             <PipelineStages />
           </div>
