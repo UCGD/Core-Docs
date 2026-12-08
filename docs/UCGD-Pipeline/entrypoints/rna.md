@@ -44,19 +44,43 @@ As a rule, use the local cohort for a tissue when one exists, and the GTEx cohor
 
 Each cohort folder holds per-sample gene counts (`gene_counts/*_ReadsPerGene.out.tab`) and splice junctions (`junc_files/*.junc`). To add a new cohort, build it with `-profile rna,rna_control_cohort_prep` and make sure the Mosaic **RNA control cohort** attribute accepts its exact folder name.
 
+## Prior WGS project
+
+By default the RNA run calls variants from the RNA itself with GATK, and uses them for allelic imbalance. If the same individuals already have a processed WGS project, the run can use that project's DNA variant calls instead.
+
+- **How to set it:** fill in the Mosaic project attribute **Prior WGS project** with the Mosaic project ID of the earlier WGS project, for example `12345` (numbers only). It is optional; leave it blank to call variants from the RNA with GATK.
+- **Which VCF is used:** `UCGDPipeline` reads the WGS project's data path and picks its newest joint VCF, `VCF/Complete/<project>_<epoch>.unannotated.vcf.gz`, then launches the run with `--genomic_vcf_path <that VCF>`. An existing `.tbi` next to it is reused.
+- **What changes in the run:**
+    - GATK genotyping on the RNA (HaplotypeCaller, CombineGVCFs, GenotypeGVCFs) is skipped. SplitNCigarReads and MarkDuplicates still run, because allelic imbalance needs their alignments.
+    - `CheckGenomicVcf` checks the DNA VCF first and writes `preprocessing/qc/genomic_vcf_check.txt`.
+    - Allelic imbalance uses the DNA calls, dropping FILTERed records such as DeepVariant `RefCall`.
+- **Sample IDs must match:** every RNA sample must be in the DNA VCF under the same sample ID. If any are missing, or no contig names match the reference, the run stops and names the missing samples.
+- **If the value can't be used** (not a number, the WGS project has no data path or no `VCF/Complete` folder, or no `*.unannotated.vcf.gz` is found), the project is not launched. The reason is logged and posted to the UCGD notification channel; fix or clear **Prior WGS project** in Mosaic and resubmit.
+
 ## Steps
 
 **Resources** (`LOAD_RESOURCES`): `ParseSourceFile` turns the source file into a reads list; the genome FASTA is indexed, a GATK dictionary is built, and the STAR index is used (or built if `Genome` is missing); the control cohort and HPO files are loaded. These reference files are inputs, so they are no longer copied into the run folder.
 
 **Preprocessing**: `TrimFastQ` (Trim Galore) when `trim_reads` is true, otherwise `RunFastQC` → `RunSTAR` → `SortBam` → `IndexBam` → `MergeCounts` + `SubsetGeneCountsControls` → `MakeIgvSjBed` and `BamToBW`.
 
+**Strand check**: `MergeCounts` checks every patient and control `ReadsPerGene` file against the expected strandedness, `strand` (default `reversestrand`, which matches the in-house libraries and `whole_blood_local`). A mismatch stops the run, and the result is written to `preprocessing/qc/strand_check.tsv`. Set `--strand` if a project's libraries differ.
+
 **Aberrant splicing**: `BamToJunc` → `SubsetJuncControls` → `IntronClustering` → `LeafcutterMD` → `ParseLeafcutter`, plus `Spot` (SPOT splicing outliers).
 
-**Aberrant expression**: `Outrider` → `ParseOutrider` → `*_aberrant_expression.tsv.gz`.
+### Aberrant expression (OUTRIDER)
 
-**RNA variant calling**: `SplitNCigarReads` → `ReplaceReadGroup` → `MarkDuplicates` → `HaplotypeCaller` → `CombineGVCFs` → `GenotypeGVCF` → `*_gatk_unfilt.vcf.gz`. HaplotypeCaller uses GATK's RNA-seq best-practice settings (`--dont-use-soft-clipped-bases`, `--standard-min-confidence-threshold-for-calling 20`) and every core on the node for the pair-HMM (`--native-pair-hmm-threads`).
+`Outrider` → `ParseOutrider` → `*_aberrant_expression.tsv.gz`.
 
-**Allelic imbalance**: uses `genomic_vcf_path` if it exists, otherwise the RNA VCF → `AseCounter` → `AseAnalysisPython` → `*_ase_{snp,gene}_stats.tsv.gz`.
+- **Gene filter:** only genes with FPKM above `outrider_fpkm_cutoff` (default `1`) are tested, using gene lengths from the GTF. This replaces the old minimum-count filter.
+- **All genes:** `outrider_all_genes_samples.tsv.gz` holds every tested gene for every sample.
+- **Candidate genes:** with `--candidate_genes_path` (one Ensembl ID or gene symbol per line, for example genes from DNA review), `outrider_candidates.tsv` lists those genes first and marks each as tested or not tested.
+- **Outlier burden:** `outrider_outlier_burden.tsv` flags samples with an unusually high number of outliers (more than the median + 3 × IQR, and at least 10). It is a flag for review only; no sample is removed.
+- R warnings are logged instead of failing the step, and `outrider_sessionInfo.txt` records the R package versions.
+
+
+**RNA variant calling** (skipped when a [Prior WGS project](#prior-wgs-project) is set, except SplitNCigarReads and MarkDuplicates): `SplitNCigarReads` → `ReplaceReadGroup` → `MarkDuplicates` → `HaplotypeCaller` → `CombineGVCFs` → `GenotypeGVCF` → `*_gatk_unfilt.vcf.gz`. HaplotypeCaller uses GATK's RNA-seq best-practice settings (`--dont-use-soft-clipped-bases`, `--standard-min-confidence-threshold-for-calling 20`) and every core on the node for the pair-HMM (`--native-pair-hmm-threads`).
+
+**Allelic imbalance**: uses the prior WGS VCF (`genomic_vcf_path`) when set, after `CheckGenomicVcf`, otherwise the RNA VCF → `SelectVariants` (drops FILTERed calls) → `AseCounter` → `AseAnalysisPython` → `*_ase_{snp,gene}_stats.tsv.gz`.
 
 **Candidate genes**: `ToolsIntegration` → `*_gene_ranks.tsv.gz`; with `target_hpo_terms_path`, `HpoInterpolation` re-ranks by HPO match.
 
@@ -75,11 +99,19 @@ The one exception is kallisto's pseudoalignment BAM: kallisto writes mapped read
 
 ## Launch
 
-`UCGDPipeline` launches RNA projects with the cohort from Mosaic. To run by hand:
+`UCGDPipeline` launches RNA projects with the cohort from Mosaic, plus `--genomic_vcf_path` when **Prior WGS project** is set. To run by hand:
 
 ```
 nextflow run ucgd_main.nf -c project.config -entry RNA -profile rna \
   --control_cohort whole_blood_local -resume
+```
+
+With a prior WGS VCF:
+
+```
+nextflow run ucgd_main.nf -c project.config -entry RNA -profile rna \
+  --control_cohort whole_blood_local \
+  --genomic_vcf_path /path/to/<project>_<epoch>.unannotated.vcf.gz -resume
 ```
 
 With patient HPO terms:
@@ -100,10 +132,12 @@ nextflow run ucgd_main.nf -c project.config -entry RNA -profile rna \
 | `rna_data_dir` | `/scratch/ucgd/lustre-core/common/data/DiagnosticRNASeq` | Shared control cohorts, HPO files and LeafCutter image. |
 | `main_output_dir` | `Analysis` | Run folder under `RNASeq/`. Fixed, so a rerun writes into the same folder. |
 | `target_hpo_terms_path` | unset | Patient HPO terms for gene ranking. |
-| `genomic_vcf_path` | unset | DNA VCF for allelic imbalance; falls back to the RNA VCF. |
+| `genomic_vcf_path` | from Mosaic, or unset | Prior WGS joint VCF, set from **Prior WGS project**. When set, RNA genotyping is skipped; a missing path or a file that isn't `.vcf.gz` stops the run. Unset = call variants from the RNA. |
+| `candidate_genes_path` | unset | Genes to list first in `outrider_candidates.tsv`, one Ensembl ID or symbol per line. |
+| `outrider_fpkm_cutoff` | `1` | OUTRIDER tests genes with FPKM above this. |
 | `mosaic_upload_multiqc` | `true` | Register the RNA MultiQC report as a Mosaic project file. |
 | `trim_reads`, `trimgalore_params` | `true`, `--length 15` | Trim before STAR. |
-| `strand` | `unstranded` | STAR `ReadsPerGene` column. |
+| `strand` | `reversestrand` | Library strandedness: `unstranded`, `stranded` or `reversestrand`. Every sample and control is checked against it. |
 | `outrider_ctrls_max`, `leafcutter_ctrls_max` | `150`, `50` | Maximum controls selected. |
 | `pval_threshold` | `0.05` | Adjusted p-value cut-off. |
 
@@ -113,21 +147,24 @@ Analysis results are copied to `UCGD/GRCh38/RNASeq/Analysis/`, grouped by analys
 
 ```
 Analysis/
+├── run_info.txt             commit, parameters, cohort, controls, references, containers
 ├── preprocessing/
 │   ├── inputs/              reads list
 │   ├── alignment/           *_Aligned.sortedByCoord.out.cram, *_cigarfixed.cram, *_mrkdup.cram (+ .crai)
 │   ├── gene_counts/
 │   ├── junctions/
 │   └── qc/                  fastqc, trimgalore, star, bigwig, splice_junction_bed,
-│                            duplication_metrics, control_selection/{outrider,leafcutter}
+│                            duplication_metrics, control_selection/{outrider,leafcutter},
+│                            strand_check.tsv, genomic_vcf_check.txt (prior WGS only)
 ├── aberrant_expression/
-│   └── outrider/
+│   └── outrider/           *_aberrant_expression.tsv.gz, outrider_all_genes_samples.tsv.gz,
+│                            outrider_candidates.tsv, outrider_outlier_burden.tsv
 ├── aberrant_splicing/
 │   ├── intron_clusters/
 │   ├── leafcuttermd/
 │   └── spot/
 ├── allelic_imbalance/
-│   ├── rna_variants/
+│   ├── rna_variants/        (not written when a prior WGS VCF is used)
 │   └── ase/
 └── candidate_genes/         *_gene_ranks.tsv.gz, *_gene_ranks_with_hpo-*.tsv.gz
 ```
@@ -138,6 +175,10 @@ UCGD QC goes to `UCGD/GRCh38/RNASeq/Reports/` (fastp, RNA-SeQC, kallisto with it
 
 **December 8**
 
+- **Prior WGS project:** a new optional Mosaic attribute. When set, the run uses that WGS project's newest joint VCF for allelic imbalance and skips RNA genotyping; sample IDs are checked first. See [Prior WGS project](#prior-wgs-project).
+- **OUTRIDER:** genes filtered by FPKM (`outrider_fpkm_cutoff`, default 1) instead of a minimum count; new all-genes, candidate-genes and outlier-burden tables.
+- **Strand check:** `strand` now defaults to `reversestrand`, and the run stops if any sample or control has a different strandedness.
+- **Run record:** `run_info.txt` in `Analysis/` lists the pipeline commit, parameters, cohort, selected controls, references and containers.
 - HaplotypeCaller is faster: it uses every core on the node for the pair-HMM and GATK's RNA-seq settings (soft-clipped bases ignored, calling confidence 20).
 
 **December 5–7**

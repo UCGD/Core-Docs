@@ -15,13 +15,15 @@ const OPTION_DEFS = {
   fqf_stall_minutes: {doc: 'var#fastqforward-run-mode', label: 'fqf_stall_minutes', type: 'number', flag: '--fqf_stall_minutes', def: 45, isNew: true,
     help: 'Watchdog: minutes without progress before a FastQforward run is killed and retried.'},
   straglr_loci: {doc: 'ont#key-parameters', label: 'straglr_loci', type: 'text', flag: '--straglr_loci', def: '', placeholder: 'STRchive disease loci (default)',
-    help: 'Repeat loci BED for Straglr. Leave empty for the default STRchive disease loci; Straglr always runs.'},
+    help: 'Repeat loci BED for Straglr. Leave empty for the default STRchive disease loci. Straglr always runs, and the run stops if the BED is missing.'},
   ont_phase_contigs: {doc: 'ont#key-parameters', label: 'ont_phase_contigs', type: 'text', flag: '--ont_phase_contigs', def: '', placeholder: 'chr1,…,chr22,chrX,chrY,chrM (default)',
     help: 'Contigs phased one per WhatsHap task.'},
   control_cohort: {doc: 'rna#control-cohort', label: 'control_cohort', type: 'select', flag: '--control_cohort', values: ['whole_blood_local', 'whole_blood_gtex', 'fibroblasts_local', 'fibroblasts_gtex', 'muscle_sra'], def: 'whole_blood_local', always: true, isNew: true,
     help: 'Set by UCGDPipeline from the Mosaic “RNA control cohort” attribute; names a folder under DiagnosticRNASeq/control_cohort/. The run stops if it is missing or empty.'},
   mosaic_upload_multiqc: {doc: 'post_process#multiqc-report', label: 'mosaic_upload_multiqc', type: 'toggle', flag: '--mosaic_upload_multiqc', def: true, offFlag: true, enables: 'mosaic_upload_multiqc', isNew: true,
     help: 'Register the finished MultiQC report as a Mosaic project file (on by default).'},
+  genomic_vcf_path: {doc: 'rna#prior-wgs-project', label: 'genomic_vcf_path', type: 'text', flag: '--genomic_vcf_path', def: '', placeholder: '/path/to/<project>_<epoch>.unannotated.vcf.gz',
+    help: 'Prior WGS joint VCF. Set by UCGDPipeline from the Mosaic “Prior WGS project” attribute; empty = call variants from the RNA with GATK.', enables: 'prior_wgs'},
   target_hpo_terms_path: {doc: 'rna#key-parameters', label: 'target_hpo_terms_path', type: 'text', flag: '--target_hpo_terms_path', def: '', placeholder: '/path/to/hpo_terms.txt',
     help: 'Patient HPO terms; adds HPO-based gene ranking.'},
   cohort_prep: {doc: 'rna#launch', label: 'Build control cohort', type: 'toggle', def: false,
@@ -154,7 +156,7 @@ function Flow({stages, selected, onSelect, enabled, kindFilter}) {
                       {n.isNew && <span className={styles.dot} title="Changed in the December updates" />}
                     </span>
                     <span className={styles.nodeTool}>{n.tool}</span>
-                    {n.cond && <span className={styles.nodeCond}>{off ? 'off' : 'on'} · {n.cond}</span>}
+                    {n.cond && <span className={styles.nodeCond}>{off ? 'off' : 'on'} · {n.condLabel || n.cond}</span>}
                   </button>
                 );
               })}
@@ -293,6 +295,7 @@ export default function PipelineExplorer() {
     });
     if (activeId === 'POST_PROCESS' && opts.sequence_design === 'ONT') e.run_strling = false;
     if (entry.options.includes('multiqc') && !opts.multiqc) e.mosaic_upload_multiqc = false;
+    if (entry.id === 'RNA') e.rna_genotyping = !opts.genomic_vcf_path;
     return e;
   }, [entry, opts, activeId, dispatchTarget]);
 

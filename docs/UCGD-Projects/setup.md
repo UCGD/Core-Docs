@@ -47,7 +47,7 @@ The scope of work decides which attribute form the project gets, which files it 
 
 ### Required attributes by scope
 
-Each scope attaches its own attribute form. Every attribute listed is required before the project can be submitted.
+Each scope attaches its own attribute form. Attributes marked ✓ are required before the project can be submitted; ○ is optional.
 
 | Attribute | VAR | DGN | JGT | VRC | RNA | ANL | SEQ | STG |
 |-----------|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
@@ -62,6 +62,7 @@ Each scope attaches its own attribute form. Every attribute listed is required b
 | Library PCR (PCR-based or PCR-free) | ✓ | ✓ | | ✓ | | | | |
 | Diagnostic type | | ✓ | | | | | | |
 | RNA control cohort | | | | | ✓ | | | |
+| Prior WGS project (optional) | | | | | ○ | | | |
 
 Several of these attributes change how the data is processed:
 
@@ -71,6 +72,7 @@ Several of these attributes change how the data is processed:
 | Library PCR | `PCR-based` → FastQforward runs with `-pcr`; otherwise `-nopcr`. |
 | Tissue type | `Saliva` → alignment seed 26; anything else → 19. |
 | RNA control cohort | The control cohort OUTRIDER and LeafCutterMD compare against, for example `whole_blood_local` or `fibroblasts_gtex`; it names a folder of control data and must match the samples' tissue. An RNA project is not launched until it is set. See [available control cohorts](/docs/UCGD-Pipeline/entrypoints/rna#available-control-cohorts). |
+| Prior WGS project | Optional. The Mosaic project ID of an earlier WGS project for the same individual(s), for example `12345`. When set, the RNA run uses that project's DNA variant calls instead of calling variants from the RNA; when blank, variants are called from the RNA with GATK. Sample IDs must match between the two projects. See [Prior WGS project](/docs/UCGD-Pipeline/entrypoints/rna#prior-wgs-project). |
 | Reference | `GRCh38` turns on FastQforward annotations (`fqfAnnos = all`). |
 | Pedigree and HPO terms (sample level) | A trio and HPO terms are detected automatically and passed to Calypso. |
 
@@ -153,14 +155,14 @@ Once the task is complete, `queued_projects` prepares the run in `Scratch/nextfl
 
 The project is then sent to its scope-of-work queue (`VAR` and `DGN` → `VAR`; `JGT`, `VRC` and `RNA` → their own queue) and its status is set to **processing**.
 
-`process_projects` takes it from there. It reads the Mosaic sequence design (`ONT` → `--sequence_design ONT`, `PacBio` → `PACBIO`, anything else → `VAR`). For RNA projects it also reads **RNA control cohort** and adds `--control_cohort <value>`; if that attribute is empty, the project is not launched, and the reason is logged and posted to the UCGD notification channel. Then it launches:
+`process_projects` takes it from there. It reads the Mosaic sequence design (`ONT` → `--sequence_design ONT`, `PacBio` → `PACBIO`, anything else → `VAR`). For RNA projects it also reads **RNA control cohort** and adds `--control_cohort <value>`; if that attribute is empty, the project is not launched, and the reason is logged and posted to the UCGD notification channel. If **Prior WGS project** is set, it finds that project's newest joint VCF and adds `--genomic_vcf_path <VCF>`; if the value can't be used (not a project ID, or no VCF found), the project is not launched either. Then it launches:
 
 ```
 nextflow -log <QUEUE>.log run Scratch/nextflow/ucgd_main.nf \
   -c project.config -params-file ucgd_post_params.yaml \
   -entry <QUEUE> --sequence_design <VAR|ONT|PACBIO> \
   -with-trace UCGD_<QUEUE>_Trace_Report.txt -with-report <QUEUE>_project_report.html \
-  -profile <standard|rna> -resume [--control_cohort <value>]
+  -profile <standard|rna> -resume [--control_cohort <value>] [--genomic_vcf_path <VCF>]
 ```
 
 What each entry does is described in [Entry workflows](/docs/UCGD-Pipeline/entrypoints) and shown step by step in the [Pipeline explorer](/pipeline).

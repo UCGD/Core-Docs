@@ -50,7 +50,7 @@ nextflow -log <QUEUE>.log run <project>/Scratch/nextflow/ucgd_main.nf \
   -profile <standard|rna> -resume
 ```
 
-RNA projects also get `--control_cohort <value>` from the Mosaic attribute **RNA control cohort**, and are not launched until it is set. The profile is `rna` for the RNA queue and `standard` for everything else. Because `-resume` is always set, relaunching a failed project restarts from the last cached step. Each project runs from its own `Scratch/nextflow/` folder, which links to the production pipeline code.
+RNA projects also get `--control_cohort <value>` from the Mosaic attribute **RNA control cohort**, and are not launched until it is set. If **Prior WGS project** is set, they also get `--genomic_vcf_path` pointing at that project's newest joint VCF. The profile is `rna` for the RNA queue and `standard` for everything else. Because `-resume` is always set, relaunching a failed project restarts from the last cached step. Each project runs from its own `Scratch/nextflow/` folder, which links to the production pipeline code.
 
 ## Profiles
 
@@ -85,7 +85,10 @@ To release a new image: bump `ARG VERSION` (or `ARG BUILD`) in its Dockerfile, r
 
 ### December 8, 2026
 
+* **RNA, Prior WGS project:** a new optional Mosaic attribute. Set it to an earlier WGS project's Mosaic ID and the RNA run uses that project's DNA variant calls for allelic imbalance instead of calling variants from the RNA. See [Prior WGS project](./rna.md#prior-wgs-project).
+* **RNA, OUTRIDER:** FPKM gene filter, all-genes, candidate-genes and outlier-burden tables; `strand` defaults to `reversestrand` and is checked for every sample and control; `run_info.txt` records each run.
 * **RNA:** faster HaplotypeCaller using every core on the node and GATK's RNA-seq settings. See [RNA](./rna.md#changes-in-december).
+* **ONT:** Straglr always runs; the run stops at start-up if its loci BED is missing.
 
 ### December 5–7, 2026
 

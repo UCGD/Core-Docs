@@ -28,7 +28,7 @@ Oxford Nanopore long-read processing (`ONT_PROCESS`). Queued ONT projects reach 
 | --- | --- | --- |
 | `SNIFFLES_CALL` / `SNIFFLES_MERGE` | Sniffles2 SVs per sample, then merged | `VCF/Sniffles` |
 | `MODKIT_PILEUP` | CpG methylation (`--cpg --combine-strands`); skipped when the first 10,000 reads have no MM/ML tags | `Data/Modkit` |
-| `STRAGLR` | Tandem-repeat genotyping at known disease loci (STRchive), with sex from the PED. Runs for every ONT project. | `VCF/Straglr` |
+| `STRAGLR` | Tandem-repeat genotyping at known disease loci (STRchive), with sex from the PED. Runs for every ONT project; the run stops at start-up if the loci BED is unset or missing. | `VCF/Straglr` |
 
 Methylation needs FASTQs that keep MM/ML tags from a modified-base basecalling model; minimap2 `-y` carries them into the BAM.
 
@@ -48,7 +48,7 @@ Pass `--sequence_design ONT` so the DeepVariant model and later `POST_PROCESS`/`
 | --- | --- | --- |
 | `source_file` | `External/source_files_ids.txt` | Required. |
 | `ont_phase_contigs` | `chr1`–`chr22`, `chrX`, `chrY`, `chrM` | Contigs phased one per WhatsHap task. |
-| `straglr_loci` | `$DATA/Reference/homo_sapiens/GRCh38/STRchive-disease-loci.hg38.straglr.bed` | Repeat loci BED (chrom, start, end, motif) for Straglr. Defaults to the STRchive disease loci, so Straglr always runs; pass another BED to genotype other loci. |
+| `straglr_loci` | `$DATA/Reference/homo_sapiens/GRCh38/STRchive-disease-loci.hg38.straglr.bed` | Repeat loci BED (chrom, start, end, motif) for Straglr. Defaults to the STRchive disease loci. Required: Straglr always runs, and the run stops at start-up if this file is unset or missing. Pass another BED to genotype other loci. |
 | `sniffles_tandem_repeats` | pbsv TRF BED | Tandem-repeat BED for Sniffles2. |
 | `mini_reference`, `mini_index` | no-alt masked FASTA + `lr:hq` `.mmi` | Alignment and DeepVariant reference. |
 
