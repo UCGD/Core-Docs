@@ -162,16 +162,39 @@
 .flowScroll { overflow-x: auto; padding: 4px 2px 10px; margin: 0 -2px; }
 .flow { list-style: none; margin: 0; padding: 0; display: flex; gap: 18px; min-width: min-content; }
 .stage { position: relative; display: flex; flex-direction: column; gap: 8px; min-width: 112px; flex: 1 1 0; }
-.stage:not(:last-child)::after {
+.stage:not(:last-child) > .stageNodes::after {
   content: ""; position: absolute; top: 50%; right: -16px; width: 12px; height: 2px;
   background: linear-gradient(90deg, var(--ucgd-line-strong), var(--entry));
 }
-.stage:not(:last-child)::before {
+.stage:not(:last-child) > .stageNodes::before {
   content: ""; position: absolute; top: calc(50% - 4px); right: -18px;
   border: 5px solid transparent; border-left-color: var(--entry); border-right: 0;
 }
 .stageNum { font-family: var(--ifm-font-family-monospace); font-size: .66rem; color: var(--ucgd-muted); letter-spacing: .1em; }
-.stageNodes { display: flex; flex-direction: column; gap: 8px; flex: 1; justify-content: center; }
+.stageNodes { position: relative; display: flex; flex-direction: column; gap: 8px; flex: 1; justify-content: center; }
+
+/* Either/or stage: brackets fork in from the left and join out to the right */
+.stageAlt > .stageNodes { display: grid; grid-template-rows: 1fr auto 1fr; align-content: center; padding: 0 10px; }
+.stageAlt:not(:last-child) > .stageNodes::after { right: -16px; width: 16px; background: var(--entry); }
+.altItem { position: relative; display: flex; }
+.altItem > .node { flex: 1; }
+.altItem::before, .altItem::after {
+  content: ""; position: absolute; width: 10px; height: calc(50% + 17px);
+  border: 0 solid var(--entry); pointer-events: none;
+}
+.altItem::before { left: -10px; border-left-width: 2px; }
+.altItem::after { right: -10px; border-right-width: 2px; }
+.altItem:first-of-type::before, .altItem:first-of-type::after { top: 50%; border-top-width: 2px; }
+.altItem:first-of-type::before { border-top-left-radius: 7px; }
+.altItem:first-of-type::after { border-top-right-radius: 7px; }
+.altItem:last-of-type::before, .altItem:last-of-type::after { bottom: 50%; border-bottom-width: 2px; }
+.altItem:last-of-type::before { border-bottom-left-radius: 7px; }
+.altItem:last-of-type::after { border-bottom-right-radius: 7px; }
+.orSep {
+  height: 18px; line-height: 18px; text-align: center;
+  font-family: var(--ifm-font-family-monospace); font-size: .66rem; font-weight: 600;
+  letter-spacing: .14em; text-transform: uppercase; color: var(--entry);
+}
 
 .node {
   position: relative; font: inherit; text-align: left; cursor: pointer;
@@ -315,8 +338,11 @@
   .flow { flex-direction: column; gap: 22px; min-width: 0; }
   .stage { min-width: 0; }
   .stageNodes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .stage:not(:last-child)::after { top: auto; bottom: -16px; right: auto; left: 50%; width: 2px; height: 12px; background: var(--entry); }
-  .stage:not(:last-child)::before { top: auto; bottom: -21px; right: auto; left: calc(50% - 4px); border: 5px solid transparent; border-top-color: var(--entry); border-bottom: 0; }
+  .stage:not(:last-child) > .stageNodes::after { top: auto; bottom: -16px; right: auto; left: 50%; width: 2px; height: 12px; background: var(--entry); }
+  .stage:not(:last-child) > .stageNodes::before { top: auto; bottom: -21px; right: auto; left: calc(50% - 4px); border: 5px solid transparent; border-top-color: var(--entry); border-bottom: 0; }
+  .stageAlt > .stageNodes { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); grid-template-rows: auto; align-items: stretch; padding: 0; gap: 8px; }
+  .stageAlt > .stageNodes .orSep { align-self: center; }
+  .altItem::before, .altItem::after { display: none; }
 }
 
 /* ---------- Doc links ---------- */
@@ -349,3 +375,12 @@
   padding: 8px 10px; border-radius: 8px;
   background: var(--ucgd-accent-soft); border: 1px solid color-mix(in srgb, var(--ifm-color-primary) 20%, transparent);
 }
+
+.nodeInput {
+  align-self: flex-start; margin-top: 3px;
+  font-family: var(--ifm-font-family-monospace); font-size: .62rem;
+  padding: 1px 7px; border-radius: 999px;
+  color: var(--ucgd-fg); background: color-mix(in srgb, var(--kind) 16%, var(--ucgd-surface));
+  border: 1px solid color-mix(in srgb, var(--kind) 35%, transparent);
+}
+.altItem:has(> .nodeOff)::before, .altItem:has(> .nodeOff)::after { border-style: dashed; opacity: .45; }

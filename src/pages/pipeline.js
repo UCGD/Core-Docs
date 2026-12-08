@@ -134,35 +134,47 @@ function Flow({stages, selected, onSelect, enabled, kindFilter}) {
   return (
     <div className={styles.flowScroll}>
       <ol className={clsx(styles.flow, stages.length === 1 && styles.flowSingle)}>
-        {stages.map((stage, si) => (
-          <li key={si} className={styles.stage}>
-            <span className={styles.stageNum}>{String(si + 1).padStart(2, '0')}</span>
-            <div className={styles.stageNodes}>
-              {stage.map((n) => {
-                const off = n.cond && !enabled[n.cond];
-                const dim = kindFilter && kindFilter !== n.kind;
-                return (
-                  <button
-                    key={n.id + si}
-                    type="button"
-                    onClick={() => onSelect(n)}
-                    className={clsx(
-                      styles.node, styles[`k_${n.kind}`],
-                      selected && selected.id === n.id && styles.nodeActive,
-                      off && styles.nodeOff, dim && styles.nodeDim,
-                    )}>
-                    <span className={styles.nodeName}>
-                      {n.name}
-                      {n.isNew && <span className={styles.dot} title="Changed in the December updates" />}
-                    </span>
-                    <span className={styles.nodeTool}>{n.tool}</span>
-                    {n.cond && <span className={styles.nodeCond}>{off ? 'off' : 'on'} · {n.condLabel || n.cond}</span>}
-                  </button>
-                );
-              })}
-            </div>
-          </li>
-        ))}
+        {stages.map((stage, si) => {
+          const isAlt = stage.length > 1 && stage.every((n) => n.alt);
+          const nodeButton = (n) => {
+            const off = n.cond && !enabled[n.cond];
+            const dim = kindFilter && kindFilter !== n.kind;
+            return (
+              <button
+                key={n.id + si}
+                type="button"
+                onClick={() => onSelect(n)}
+                className={clsx(
+                  styles.node, styles[`k_${n.kind}`],
+                  selected && selected.id === n.id && styles.nodeActive,
+                  off && styles.nodeOff, dim && styles.nodeDim,
+                )}>
+                <span className={styles.nodeName}>
+                  {n.name}
+                  {n.isNew && <span className={styles.dot} title="Changed in the December updates" />}
+                </span>
+                <span className={styles.nodeTool}>{n.tool}</span>
+                {n.cond && <span className={styles.nodeCond}>{n.condLabel && typeof n.condLabel === 'object' ? (off ? n.condLabel.off : n.condLabel.on) : `${off ? 'off' : 'on'} · ${n.condLabel || n.cond}`}</span>}
+                {n.inputFrom && <span className={styles.nodeInput}>input · {enabled[n.inputFrom.key] ? n.inputFrom.on : n.inputFrom.off}</span>}
+              </button>
+            );
+          };
+          return (
+            <li key={si} className={clsx(styles.stage, isAlt && styles.stageAlt)}>
+              <span className={styles.stageNum}>{String(si + 1).padStart(2, '0')}{isAlt && ' · one of'}</span>
+              <div className={styles.stageNodes}>
+                {isAlt
+                  ? stage.map((n, i) => (
+                    <React.Fragment key={n.id}>
+                      {i > 0 && <span className={styles.orSep} aria-hidden="true">or</span>}
+                      <div className={styles.altItem}>{nodeButton(n)}</div>
+                    </React.Fragment>
+                  ))
+                  : stage.map(nodeButton)}
+              </div>
+            </li>
+          );
+        })}
       </ol>
     </div>
   );
