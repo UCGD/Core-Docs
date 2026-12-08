@@ -1,7 +1,7 @@
 import React, {useEffect, useMemo, useState} from 'react';
 import Layout from '@theme/Layout';
 import Link from '@docusaurus/Link';
-import {ENTRIES, KINDS, CHOOSER, WHATS_NEW, PIPELINE_VERSION, PIPELINE_UPDATED} from '../data/entrypoints';
+import {ENTRIES, KINDS, CHOOSER, WHATS_NEW, PIPELINE_VERSION, PIPELINE_UPDATED_ON, CONTROL_COHORTS} from '../data/entrypoints';
 import styles from './pipeline.module.css';
 
 const clsx = (...c) => c.filter(Boolean).join(' ');
@@ -14,12 +14,14 @@ const OPTION_DEFS = {
     help: 'FASTQ2BAM: original fastqforward/master-dev module, or the srynobio/fastqforward:perl image.'},
   fqf_stall_minutes: {doc: 'var#fastqforward-run-mode', label: 'fqf_stall_minutes', type: 'number', flag: '--fqf_stall_minutes', def: 45, isNew: true,
     help: 'Watchdog: minutes without progress before a FastQforward run is killed and retried.'},
-  straglr_loci: {doc: 'ont#key-parameters', label: 'straglr_loci', type: 'text', flag: '--straglr_loci', def: '', placeholder: '/path/to/repeat_loci.bed',
-    help: 'Repeat loci BED. Straglr is skipped when empty.', enables: 'straglr_loci'},
+  straglr_loci: {doc: 'ont#key-parameters', label: 'straglr_loci', type: 'text', flag: '--straglr_loci', def: '', placeholder: 'STRchive disease loci (default)',
+    help: 'Repeat loci BED for Straglr. Leave empty for the default STRchive disease loci; Straglr always runs.'},
   ont_phase_contigs: {doc: 'ont#key-parameters', label: 'ont_phase_contigs', type: 'text', flag: '--ont_phase_contigs', def: '', placeholder: 'chr1,…,chr22,chrX,chrY,chrM (default)',
     help: 'Contigs phased one per WhatsHap task.'},
-  control_cohort: {doc: 'rna#key-parameters', label: 'control_cohort', type: 'select', flag: '--control_cohort', values: ['whole_blood_local', 'whole_blood_gtex', 'fibroblasts_local', 'fibroblasts_gtex', 'muscle_sra'], def: 'whole_blood_local', always: true,
-    help: 'Control cohort for OUTRIDER and LeafCutter. Match the tissue.'},
+  control_cohort: {doc: 'rna#control-cohort', label: 'control_cohort', type: 'select', flag: '--control_cohort', values: ['whole_blood_local', 'whole_blood_gtex', 'fibroblasts_local', 'fibroblasts_gtex', 'muscle_sra'], def: 'whole_blood_local', always: true, isNew: true,
+    help: 'Set by UCGDPipeline from the Mosaic “RNA control cohort” attribute; names a folder under DiagnosticRNASeq/control_cohort/. The run stops if it is missing or empty.'},
+  mosaic_upload_multiqc: {doc: 'post_process#multiqc-report', label: 'mosaic_upload_multiqc', type: 'toggle', flag: '--mosaic_upload_multiqc', def: true, offFlag: true, enables: 'mosaic_upload_multiqc', isNew: true,
+    help: 'Register the finished MultiQC report as a Mosaic project file (on by default).'},
   target_hpo_terms_path: {doc: 'rna#key-parameters', label: 'target_hpo_terms_path', type: 'text', flag: '--target_hpo_terms_path', def: '', placeholder: '/path/to/hpo_terms.txt',
     help: 'Patient HPO terms; adds HPO-based gene ranking.'},
   cohort_prep: {doc: 'rna#launch', label: 'Build control cohort', type: 'toggle', def: false,
@@ -60,6 +62,7 @@ function buildCommand(entry, opts) {
     const v = opts[k];
     if (!d.flag) return;
     if (d.type === 'toggle') {
+      if (d.offFlag) { if (!v) parts.push(`${d.flag} false`); return; }
       if (v) parts.push(`${d.flag} true`);
       if (k === 'genekids' && v) parts.push(`--vcf ${opts.vcf || '/path/to/project.vcf.gz'}`);
       return;
@@ -80,10 +83,6 @@ function buildCommand(entry, opts) {
 }
 
 // ---------- Small pieces ----------
-function NewBadge() {
-  return <span className={styles.newBadge}>New</span>;
-}
-
 function CopyButton({text}) {
   const [done, setDone] = useState(false);
   return (
@@ -118,7 +117,7 @@ function EntryRail({active, onPick}) {
                   aria-current={active === e.id ? 'true' : undefined}>
                   <span className={styles.railId}>{e.id}</span>
                   <span className={styles.railTitle}>{e.title}</span>
-                  {e.isNew && <NewBadge />}
+                  
                 </button>
               </li>
             ))}
@@ -152,7 +151,7 @@ function Flow({stages, selected, onSelect, enabled, kindFilter}) {
                     )}>
                     <span className={styles.nodeName}>
                       {n.name}
-                      {n.isNew && <span className={styles.dot} title="Changed in this update" />}
+                      {n.isNew && <span className={styles.dot} title="Changed in the December updates" />}
                     </span>
                     <span className={styles.nodeTool}>{n.tool}</span>
                     {n.cond && <span className={styles.nodeCond}>{off ? 'off' : 'on'} · {n.cond}</span>}
@@ -175,7 +174,7 @@ function StepDetail({node, entry}) {
     <div className={clsx(styles.detail, styles[`k_${node.kind}`])} key={node.id}>
       <div className={styles.detailHead}>
         <span className={styles.kindTag}>{KINDS[node.kind]}</span>
-        <h3>{node.name}{node.isNew && <NewBadge />}</h3>
+        <h3>{node.name}</h3>
         <span className={styles.detailTool}>{node.tool}</span>
       </div>
       <p className={styles.detailDesc}>{node.desc}</p>
@@ -230,10 +229,11 @@ function OptionControl({k, value, onChange, opts, setOpts}) {
   return (
     <div className={styles.opt}>
       <div className={styles.optTop}>
-        <label className={styles.optLabel}>{d.label}{d.isNew && <NewBadge />}</label>
+        <label className={styles.optLabel}>{d.label}</label>
         {control}
       </div>
       <p className={styles.optHelp}>{d.help} {d.doc && <DocLink to={d.doc} />}</p>
+      {k === 'control_cohort' && CONTROL_COHORTS[value] && <p className={styles.cohortNote}>{CONTROL_COHORTS[value]} <DocLink to="rna#available-control-cohorts">All cohorts</DocLink></p>}
       {k === 'genekids' && value && (
         <input className={styles.input} type="text" value={opts.vcf || ''} placeholder="/path/to/project.vcf.gz"
           onChange={(e) => setOpts({...opts, vcf: e.target.value})} />
@@ -292,6 +292,7 @@ export default function PipelineExplorer() {
       if (d.enables) e[d.enables] = !!opts[k];
     });
     if (activeId === 'POST_PROCESS' && opts.sequence_design === 'ONT') e.run_strling = false;
+    if (entry.options.includes('multiqc') && !opts.multiqc) e.mosaic_upload_multiqc = false;
     return e;
   }, [entry, opts, activeId, dispatchTarget]);
 
@@ -316,7 +317,7 @@ export default function PipelineExplorer() {
             <Link to="/docs/UCGD-Pipeline/introduction">Pipeline introduction</Link>
           </div>
           <div className={styles.news}>
-            <span className={styles.newsLabel}>New in {PIPELINE_UPDATED}</span>
+            <span className={styles.newsLabel}>Updated {PIPELINE_UPDATED_ON}</span>
             <ul>{WHATS_NEW.map((w) => <li key={w.t}><Link to={w.to}>{w.t}</Link></li>)}</ul>
           </div>
         </div>
@@ -341,7 +342,7 @@ export default function PipelineExplorer() {
             <section className={clsx(styles.panel, styles[`c_${entry.color}`])} key={activeId}>
               <div className={styles.panelHead}>
                 <div>
-                  <p className={styles.panelKicker}>-entry {entry.id}{entry.isNew && <NewBadge />}<DocLink to={entry.docs} className={styles.kickerDoc}>Reference</DocLink></p>
+                  <p className={styles.panelKicker}>-entry {entry.id}<DocLink to={entry.docs} className={styles.kickerDoc}>Reference</DocLink></p>
                   <h2 className={styles.panelTitle}>{entry.title}</h2>
                   <p className={styles.panelSummary}>{entry.summary}</p>
                 </div>
@@ -377,7 +378,7 @@ export default function PipelineExplorer() {
                   </button>
                 ))}
                 <DocLink to={entry.anchors.steps} className={styles.legendDoc}>Step reference</DocLink>
-                <span className={styles.legendHint}><span className={styles.dot} /> changed in this update</span>
+                <span className={styles.legendHint}><span className={styles.dot} /> changed in December</span>
               </div>
 
               <Flow stages={stages} selected={selected} onSelect={setSelected} enabled={enabled} kindFilter={kindFilter} />

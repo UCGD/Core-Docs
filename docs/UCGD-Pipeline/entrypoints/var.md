@@ -26,11 +26,11 @@ Standard variant calling. `VAR` is the entry `UCGDPipeline` launches for every D
 1. **Input preprocessing** (`INPUT_PREPROCESS`): `CHECK_SOURCE_FILE` validates the source file and stops the run on error; `RUN_ANATOMIZE` writes `all_path_input.txt`; `ALL_PREP` writes one `.align` file per sample (`Files=<fastqs>;RG=<read group>`).
 2. **FASTQ QC** (`QC_FASTQ`): `fastp --thread 10`. QC only; trimmed reads are not used downstream.
 3. **Alignment** (`FASTQ2BAM`, `fqf` label, 4 nodes × 24 ranks): `FastQforward.pl fastq2bam -bwa2 -ref <reference_masked> -<pcrLibrary> -hyperthread -align_seed <align_seed>`. See [FastQforward run mode](#fastqforward-run-mode) below.
-4. **Lossless check and CRAM**: `LOSSLESS_VALIDATE` (`lossless_validator2.pl -qual -id`), then `CRAMER` (`samtools view -C`) → `PolishedCrams`.
-5. **CRAM QC** (`QC_CRAM`): `ALIGNSTATS` per CRAM and `GOLEFT_INDEXCOV` across all CRAMs (ignored on error).
+4. **Lossless check and CRAM**: `LOSSLESS_VALIDATE` (`lossless_validator2.pl -qual -id`) compares each BAM with its FASTQs. A failure is retried 3 times (4 attempts), then stops the run. Only BAMs that pass go to `CRAMER` (`samtools view -C`) → `PolishedCrams`. The check runs for short reads only; ONT and PacBio skip it. To audit CRAMs made before this change, use `src/utils/lossless_audit.py`.
+5. **CRAM QC** (`QC_CRAM`): `ALIGNSTATS` per CRAM and `GOLEFT_INDEXCOV` across all CRAMs, published to `Reports/goleft`. goleft is retried twice, then skipped; a skip is listed in the MultiQC report's "Failed or skipped steps" table.
 6. **Per-sample variant calling** (`BAM2GVCF`): FastQforward + DeepVariant 1.6.1 (CPU) from the `srynobio/fastqforward:deepvariant` image. Model is `WES` for `WES`, otherwise `WGS`.
 7. **Joint genotyping** (`GLNEXUS`): `glnexus_cli` on all gVCFs, then `bcftools +fill-tags` → `<project>_<epoch>.unannotated.vcf.gz`.
-8. **VCF QC** (`QC_VCF`): `MAKE_PEDFILE`, `PEDDY` (ignored on error), `FINAL_STATS` (`bcftools stats`).
+8. **VCF QC** (`QC_VCF`): `MAKE_PEDFILE`, `PEDDY` (retried twice, then skipped and listed in the MultiQC report), `FINAL_STATS` (`bcftools stats -s -` for per-sample counts).
 9. **Structural variants** (`SV_PROCESS`): smoove call/merge/genotype/paste/annotate and Manta per sample. Same steps as [SV](./sv).
 
 BAMs feed DeepVariant while CRAMs feed QC and SV calling, so the two branches run side by side.

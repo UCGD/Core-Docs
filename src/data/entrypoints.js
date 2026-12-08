@@ -6,6 +6,7 @@
 
 export const PIPELINE_VERSION = '4.30.152';
 export const PIPELINE_UPDATED = 'December 2026';
+export const PIPELINE_UPDATED_ON = 'December 8, 2026';
 
 const FQF_NOTE =
   'Runs under the FastQforward stall watchdog (scripts/fqf_watchdog.sh): no progress for fqf_stall_minutes (default 45) → killed, exit 75, Nextflow retries.';
@@ -34,16 +35,16 @@ const S = {
     out: ['Scratch/BAMs/<sample>.bam'],
   },
   cram: {
-    doc: 'var#short-read-steps-var_process', id: 'cram', name: 'Lossless + CRAM', tool: 'lossless_validator2.pl · samtools', kind: 'align',
-    desc: 'LOSSLESS_VALIDATE compares the BAM to its FASTQs; CRAMER encodes against the reference and indexes.',
+    doc: 'var#short-read-steps-var_process', id: 'cram', name: 'Lossless + CRAM', tool: 'lossless_validator2.pl · samtools', kind: 'align', isNew: true,
+    desc: 'Short reads only. LOSSLESS_VALIDATE compares each BAM with its FASTQs; a failure is retried 3 times, then stops the run. Only BAMs that pass become CRAMs.',
     cmd: 'lossless_validator2.pl <bam> <fastqs> -qual -id\nsamtools view -C -T <reference> && samtools index',
     out: ['Data/PolishedCrams/<sample>.cram'],
   },
   cramqc: {
-    doc: 'var#short-read-steps-var_process', id: 'cramqc', name: 'CRAM QC', tool: 'alignstats · goleft', kind: 'qc',
-    desc: 'ALIGNSTATS per CRAM and GOLEFT_INDEXCOV across all CRAM indexes (goleft ignores errors).',
+    doc: 'var#short-read-steps-var_process', id: 'cramqc', name: 'CRAM QC', tool: 'alignstats · goleft', kind: 'qc', isNew: true,
+    desc: 'ALIGNSTATS per CRAM and GOLEFT_INDEXCOV across all CRAM indexes. goleft is retried twice, then skipped; a skip is listed in the MultiQC report.',
     cmd: 'alignstats -j cram -T <reference> -t <regionBeds>\ngoleft indexcov --sex chrX,chrY',
-    out: ['Reports/alignstats/*.alignstats.json', 'Reports/goleft/'],
+    out: ['Reports/alignstats/*.alignstats.json', 'Reports/goleft/goleft-indexcov.*'],
   },
   dv: (model) => ({
     doc: 'var#fastqforward-run-mode', id: 'dv', name: 'BAM2GVCF', tool: `DeepVariant 1.6.1 · ${model}`, kind: 'call', isNew: true,
@@ -58,9 +59,9 @@ const S = {
     out: ['VCF/Complete/<project>_<epoch>.unannotated.vcf.gz'],
   },
   vcfqc: {
-    doc: 'var#short-read-steps-var_process', id: 'vcfqc', name: 'VCF QC', tool: 'peddy · bcftools stats', kind: 'qc',
-    desc: 'PEDDY checks relatedness and sex (ignored on error); FINAL_STATS runs bcftools stats.',
-    cmd: 'peddy --plot -p 10 --sites hg38\nbcftools stats', out: ['Reports/peddy/', 'Reports/stats/<project>.stats'],
+    doc: 'var#short-read-steps-var_process', id: 'vcfqc', name: 'VCF QC', tool: 'peddy · bcftools stats', kind: 'qc', isNew: true,
+    desc: 'PEDDY checks relatedness and sex (retried twice, then skipped and listed in the MultiQC report); FINAL_STATS runs bcftools stats with per-sample counts.',
+    cmd: 'peddy --plot -p 10 --sites hg38\nbcftools stats -s -', out: ['Reports/peddy/', 'Reports/stats/<project>.stats'],
   },
   smoove: {
     doc: 'sv#steps', id: 'smoove', name: 'smoove', tool: 'smoove', kind: 'sv',
@@ -73,6 +74,14 @@ const S = {
     desc: 'Per-sample SV and small-indel candidates, alongside smoove. Retries on error.',
     out: ['VCF/Manta/<sample>_diploidSV.vcf.gz'],
   },
+};
+
+// ONT and PacBio: no lossless check (lossless_validator2.pl supports short reads only).
+S.cramLong = {
+  doc: 'ont#steps', id: 'cram', name: 'CRAM', tool: 'samtools', kind: 'align', isNew: true,
+  desc: 'No lossless check: lossless_validator2.pl supports short reads only, so every merged BAM goes straight to CRAM.',
+  cmd: 'samtools view -C -T <reference> && samtools index',
+  out: ['Data/PolishedCrams/<sample>.cram'],
 };
 
 const SHORT_READ = [
@@ -119,20 +128,20 @@ export const ENTRIES = [
         {id: 'fastplong', name: 'fastplong', tool: 'fastplong', kind: 'qc', desc: 'Report only, once per input file; reads are not changed.', cmd: 'fastplong -i <fastq> -w <≤16> -j -h', out: ['Reports/fastp/<sample>.<n>.fastplong.json']},
         {doc: 'ont#steps', id: 'minimap', name: 'minimap2', tool: 'minimap2 · samtools', kind: 'align', isNew: true, desc: 'Every input file is aligned with its own read group and sorted; several files are merged. -x lr:hq matches the new …_ont_lrhq.mmi index; -y carries MM/ML methylation tags.', cmd: 'minimap2 -a -x lr:hq -y -Y --eqx -K 5G -R <RG> <mini_index> \\\n  | samtools sort -m 2G', out: ['Scratch/BAMs/<sample>.bam']},
       ],
-      [{...S.cram, desc: 'Lossless check with -noqual. A failure stops the run, and only validated BAMs become CRAMs.', cmd: 'lossless_validator2.pl <bam> <fastqs> -noqual -id\nsamtools view -C -T <reference>'}, S.dv('ONT_R104')],
+      [S.cramLong, S.dv('ONT_R104')],
       [
         {id: 'cramino', name: 'cramino + mosdepth', tool: 'cramino · mosdepth · goleft', kind: 'qc', desc: 'Replaces alignstats for ONT, so no alignstats are uploaded to Mosaic.', cmd: 'cramino --karyotype\nmosdepth --by 500 --no-per-base --use-median', out: ['Reports/stats/<sample>.cramino.txt']},
         S.glnexus,
         {id: 'sniffles', name: 'Sniffles2', tool: 'sniffles', kind: 'sv', desc: 'SVs per sample, then merged across the project.', cmd: 'sniffles --reference <mini_reference> --tandem-repeats <bed> --snf', out: ['VCF/Sniffles/<project>.sniffles.vcf.gz']},
         {id: 'modkit', name: 'modkit', tool: 'modkit pileup', kind: 'sv', desc: 'CpG methylation. Skipped when the first 10,000 reads carry no MM/ML tags.', cmd: 'modkit pileup --ref <mini_reference> --cpg --combine-strands', out: ['Data/Modkit/<sample>.modkit.cpg.bed.gz']},
-        {doc: 'ont#key-parameters', id: 'straglr', name: 'Straglr', tool: 'straglr.py', kind: 'sv', cond: 'straglr_loci', desc: 'Repeat genotyping with sex from the PED. Runs only when --straglr_loci is set.', cmd: 'straglr.py --loci <straglr_loci> --genotype_in_size --sex m|f', out: ['VCF/Straglr/<sample>.straglr.tsv']},
+        {doc: 'ont#key-parameters', id: 'straglr', name: 'Straglr', tool: 'straglr.py', kind: 'sv', desc: 'Tandem-repeat genotyping at known disease loci (the STRchive BED by default), with sex from the PED. Runs for every ONT project.', cmd: 'straglr.py --loci STRchive-disease-loci.hg38.straglr.bed --genotype_in_size --sex m|f', out: ['VCF/Straglr/<sample>.straglr.tsv']},
       ],
       [{doc: 'ont#steps', id: 'whatshap', name: 'WhatsHap', tool: 'whatshap · bcftools', kind: 'call', desc: 'WHATSHAP_PHASE runs one task per contig in ont_phase_contigs plus one for the rest; WHATSHAP_CONCAT joins the shards; WHATSHAP_TAG haplotags every CRAM.', cmd: 'whatshap phase --ped <ped> --reference <reference>\nwhatshap haplotag --tag-supplementary', out: ['VCF/Complete/<project>_<epoch>.phased.vcf.gz', 'Data/HaplotagCrams/<sample>_haplotag.cram']}],
       [S.vcfqc],
     ],
     options: ['straglr_loci', 'ont_phase_contigs'],
     outputs: ['Data/PolishedCrams', 'Data/HaplotagCrams', 'Data/Modkit', 'VCF/Complete', 'VCF/Sniffles', 'VCF/Straglr', 'Reports/stats'],
-    notes: ['Build and push the ONT images with dockerfile/docker_builder.sh before running.', 'POST_PROCESS skips STRling for ONT; Straglr covers repeats.'],
+    notes: ['Every ONT image is pinned: BioContainers for fastplong and Straglr, digest-pinned UCGD images for cramino, Sniffles2, modkit and WhatsHap (recipes in containers/).', 'POST_PROCESS skips STRling for ONT; Straglr covers repeats.'],
   },
   {
     anchors: {steps: 'pacbio#steps', params: 'pacbio#key-parameters', outputs: 'pacbio#outputs', notes: 'pacbio#notes'},
@@ -143,10 +152,10 @@ export const ENTRIES = [
     stages: [
       [S.ped, S.preprocess],
       [
-        {...S.fastp, name: 'PacBio fastp', cmd: 'fastp --disable_adapter_trimming --disable_length_filtering -q 20 -u 30 -w 4'},
+        {doc: 'pacbio#steps', id: 'fastplong', name: 'fastplong', tool: 'fastplong', kind: 'qc', isNew: true, desc: 'HiFi read QC, report only; replaces fastp for PacBio. Non-FASTQ inputs are skipped.', out: ['Reports/fastp/']},
         {id: 'pbmm2', name: 'pbmm2', tool: 'pbmm2 · samtools', kind: 'align', desc: 'One alignment per read group, then merged and indexed.', cmd: 'pbmm2 align --preset HIFI --sort --unmapped --rg <RG>', out: ['Data/HiFiBams/<sample>.hifi_reads.bam']},
       ],
-      [S.cram, S.dv('PACBIO')],
+      [S.cramLong, S.dv('PACBIO')],
       [S.cramqc, S.glnexus, {id: 'pbsv', name: 'pbsv', tool: 'pbsv', kind: 'sv', desc: 'Discover per sample, then call jointly.', cmd: 'pbsv discover --hifi --tandem-repeats <pbsv_bed>\npbsv call --hifi --min-sv-length 20', out: ['VCF/PBSV/<project>.joint.pbsv.vcf.gz']}],
       [{id: 'hiphase', name: 'HiPhase', tool: 'hiphase', kind: 'call', desc: 'Joint phasing of the GLnexus VCF and haplotagging of every BAM.', out: ['VCF/HiPhase/*.unannotated.phased.vcf.gz', 'Scratch/BAMs/*.haplotagged.bam']}],
       [
@@ -165,29 +174,29 @@ export const ENTRIES = [
     anchors: {steps: 'rna#steps', params: 'rna#key-parameters', outputs: 'rna#outputs', notes: 'rna#notes'},
     id: 'RNA', group: 'primary', color: 'red', isNew: true,
     title: 'Bulk RNA-seq',
-    summary: 'DiagnosticRNASeq analysis (STAR, OUTRIDER, LeafCutterMD, SPOT, RNA variant calling, allelic imbalance, HPO-aware gene ranking) side by side with UCGD QC (fastp, alignstats, RNA-SeQC, kallisto, MultiQC).',
+    summary: 'DiagnosticRNASeq analysis (STAR, OUTRIDER, LeafCutterMD, SPOT, RNA variant calling, allelic imbalance, HPO-aware gene ranking) side by side with UCGD QC (fastp, RNA-SeQC, kallisto, MultiQC).',
     input: '--source_file', profile: 'rna', docs: 'rna',
     stages: [
-      [{id: 'resources', name: 'Load resources', tool: 'samtools · GATK · STAR', kind: 'prep', desc: 'ParseSourceFile builds the reads list; the FASTA is indexed, a GATK dictionary built and the STAR index loaded (or built if missing). The selected control cohort and HPO files are loaded.'}],
+      [{id: 'resources', name: 'Load resources', tool: 'samtools · GATK · STAR', kind: 'prep', isNew: true, doc: 'rna#control-cohort', desc: 'ParseSourceFile builds the reads list; the FASTA is indexed, a GATK dictionary built and the STAR index loaded (or built if missing). The run stops here if the control cohort folder is missing or has no gene-count or junction files. Reference files are no longer copied into the run folder.'}],
       [
-        {id: 'star', name: 'Trim + STAR', tool: 'Trim Galore · STAR', kind: 'align', desc: 'TrimFastQ (when trim_reads) → RunSTAR → SortBam → IndexBam → merged gene counts with matched controls, IGV junction BEDs and bigWigs.', cmd: 'trim_galore --length 15\nSTAR --quantMode GeneCounts', out: ['RNASeq/analysis_*/1_bam/', 'RNASeq/analysis_*/2_gene_counts/']},
-        {doc: 'rna#changes-in-this-update', id: 'rnaqc', name: 'UCGD RNA QC', tool: 'fastp · alignstats · RNA-SeQC · kallisto', kind: 'qc', isNew: true, desc: 'fastp, alignstats and RNA-SeQC 2.4.2 on the STAR BAMs, plus kallisto with --genomebam. RNA_ALIGNSTATS now publishes to params.rnaseq_alignstats (fixed in this update).', cmd: 'kallisto quant --bias -b 100 --genomebam', out: ['RNASeq/Reports/', 'RNASeq/Data/Kallisto']},
+        {id: 'star', name: 'Trim + STAR', tool: 'Trim Galore · STAR', kind: 'align', isNew: true, doc: 'rna#outputs', desc: 'TrimFastQ (when trim_reads) → RunSTAR → SortBam → IndexBam → merged gene counts with matched controls, IGV junction BEDs and bigWigs. Published alignments are stored as CRAM, checked to read back with the same record count as the BAM.', cmd: 'trim_galore --length 15\nSTAR --quantMode GeneCounts', out: ['RNASeq/Analysis/preprocessing/alignment/*_Aligned.sortedByCoord.out.cram', 'RNASeq/Analysis/preprocessing/gene_counts/']},
+        {doc: 'rna#ucgd-qc-and-reporting', id: 'rnaqc', name: 'UCGD RNA QC', tool: 'fastp · RNA-SeQC · kallisto', kind: 'qc', isNew: true, desc: 'fastp and RNA-SeQC 2.4.2 on the STAR BAMs, plus kallisto with --genomebam for paired or single-end reads; its log is kept for MultiQC. RNA alignstats was removed (RNA-SeQC covers RNA alignment QC). The kallisto pseudoalignment stays BAM because CRAM cannot store it.', cmd: 'kallisto quant --bias -b 100 --genomebam', out: ['RNASeq/Reports/', 'RNASeq/Data/Kallisto/*_pseudoalignments.bam']},
       ],
       [
-        {id: 'outrider', name: 'OUTRIDER', tool: 'OUTRIDER', kind: 'call', desc: 'Aberrant expression against the selected control cohort.', out: ['RNASeq/analysis_*/5_outrider/']},
-        {id: 'leafcutter', name: 'LeafCutterMD', tool: 'LeafCutter', kind: 'call', desc: 'BamToJunc → control subset → intron clustering → LeafcutterMD → per-sample outlier tables.', out: ['RNASeq/analysis_*/5_leafcutter_md/']},
-        {id: 'spot', name: 'SPOT', tool: 'SPOT', kind: 'call', desc: 'Splicing outliers on the intron clusters.', out: ['RNASeq/analysis_*/5_spot/']},
-        {id: 'rnavc', name: 'RNA variants', tool: 'GATK HaplotypeCaller', kind: 'call', desc: 'SplitNCigarReads → MarkDuplicates → HaplotypeCaller → CombineGVCFs → GenotypeGVCF.', out: ['RNASeq/analysis_*/5_vcf/']},
+        {id: 'outrider', name: 'OUTRIDER', tool: 'OUTRIDER', kind: 'call', desc: 'Aberrant expression against the selected control cohort.', out: ['RNASeq/Analysis/aberrant_expression/outrider/']},
+        {id: 'leafcutter', name: 'LeafCutterMD', tool: 'LeafCutter', kind: 'call', desc: 'BamToJunc → control subset → intron clustering → LeafcutterMD → per-sample outlier tables.', out: ['RNASeq/Analysis/aberrant_splicing/leafcuttermd/']},
+        {id: 'spot', name: 'SPOT', tool: 'SPOT', kind: 'call', desc: 'Splicing outliers on the intron clusters.', out: ['RNASeq/Analysis/aberrant_splicing/spot/']},
+        {id: 'rnavc', name: 'RNA variants', tool: 'GATK HaplotypeCaller', kind: 'call', isNew: true, desc: 'SplitNCigarReads → MarkDuplicates → HaplotypeCaller → CombineGVCFs → GenotypeGVCF. HaplotypeCaller uses GATK’s RNA-seq settings and every core on the node. The SplitNCigarReads and MarkDuplicates alignments are kept as CRAM.', cmd: 'gatk HaplotypeCaller --dont-use-soft-clipped-bases \\\n  --standard-min-confidence-threshold-for-calling 20 \\\n  --native-pair-hmm-threads $SLURM_CPUS_ON_NODE', out: ['RNASeq/Analysis/allelic_imbalance/rna_variants/', 'RNASeq/Analysis/preprocessing/alignment/*_mrkdup.cram']},
       ],
-      [{id: 'ase', name: 'Allelic imbalance', tool: 'GATK ASEReadCounter', kind: 'call', desc: 'Uses genomic_vcf_path when set, otherwise the RNA VCF. Sites need depth ≥ min_depth.', out: ['RNASeq/analysis_*/5_allelic_imbalance/']}],
+      [{id: 'ase', name: 'Allelic imbalance', tool: 'GATK ASEReadCounter', kind: 'call', desc: 'Uses genomic_vcf_path when set, otherwise the RNA VCF. Sites need depth ≥ min_depth.', out: ['RNASeq/Analysis/allelic_imbalance/ase/']}],
       [
-        {id: 'rank', name: 'Gene ranking', tool: 'ToolsIntegration · HpoInterpolation', kind: 'post', desc: 'Joins OUTRIDER, LeafCutter and allelic imbalance into ranked genes; re-ranks by HPO match when target_hpo_terms_path is set.', out: ['RNASeq/analysis_*/6_data_integration/*_gene_ranks.tsv.gz']},
-        {id: 'rnamultiqc', name: 'RNA MultiQC', tool: 'MultiQC', kind: 'qc', desc: 'Runs after OUTRIDER finishes.', out: ['<project>.RNA.multiqc.report.html']},
+        {id: 'rank', name: 'Gene ranking', tool: 'ToolsIntegration · HpoInterpolation', kind: 'post', desc: 'Joins OUTRIDER, LeafCutter and allelic imbalance into ranked genes; re-ranks by HPO match when target_hpo_terms_path is set.', out: ['RNASeq/Analysis/candidate_genes/*_gene_ranks.tsv.gz']},
+        {doc: 'rna#ucgd-qc-and-reporting', id: 'rnamultiqc', name: 'RNA MultiQC', tool: 'MultiQC · mosaicist.py', kind: 'qc', isNew: true, desc: 'Waits for OUTRIDER, fastp, RNA-SeQC and kallisto, then scans RNASeq/Reports and the run folder’s preprocessing/qc (FastQC, Trim Galore, STAR). The report is registered as a Mosaic project file when mosaic_upload_multiqc is on.', out: ['RNASeq/Reports/<project>.RNA.multiqc.report.html']},
       ],
     ],
-    options: ['control_cohort', 'target_hpo_terms_path', 'cohort_prep'],
-    outputs: ['RNASeq/analysis_<tissue>_<timestamp>/', 'RNASeq/Reports/', 'RNASeq/Data/'],
-    notes: ['FastQC output now lands inside the run folder (analysis_*/0_qc/…).', 'With -profile rna,rna_control_cohort_prep the entry builds a new control cohort instead of a diagnostic analysis.'],
+    options: ['control_cohort', 'target_hpo_terms_path', 'mosaic_upload_multiqc', 'cohort_prep'],
+    outputs: ['RNASeq/Analysis/preprocessing/', 'RNASeq/Analysis/aberrant_expression/', 'RNASeq/Analysis/aberrant_splicing/', 'RNASeq/Analysis/allelic_imbalance/', 'RNASeq/Analysis/candidate_genes/', 'RNASeq/Reports/', 'RNASeq/Data/Kallisto/'],
+    notes: ['The control cohort comes from the Mosaic attribute “RNA control cohort”; UCGDPipeline won’t launch an RNA project without it.', 'Results go to a fixed Analysis/ folder, so a rerun writes into the same place (override with --main_output_dir).', 'With -profile rna,rna_control_cohort_prep the entry builds a new control cohort instead of a diagnostic analysis.'],
   },
   {
     anchors: {steps: 'post_process#switches', params: 'post_process#switches', outputs: 'post_process#switches', notes: 'post_process#notes'},
@@ -197,14 +206,17 @@ export const ENTRIES = [
     input: 'finished project', profile: 'standard', docs: 'post_process',
     stages: [
       [
-        {doc: 'post_process#switches', id: 'multiqc', name: 'MultiQC', tool: 'multiqc', kind: 'qc', cond: 'multiqc', desc: 'Project-wide QC report.', out: ['Reports/<project>.multiqc.report.html']},
+        {doc: 'post_process#switches', id: 'multiqc', name: 'MultiQC', tool: 'multiqc · ucgd_mqc_prep.py', kind: 'qc', cond: 'multiqc', isNew: true, desc: 'Project QC report. ucgd_mqc_prep.py adds UCGD content (alignstats, cramino, fastplong, HiPhase), a “Failed or skipped steps” table from the trace files, software versions and pass/warn/fail General Statistics columns.', cmd: 'ucgd_mqc_prep.py …\nmultiqc -c scripts/multiqc/multiqc_config.yaml <reports>', out: ['Reports/<project>.multiqc.report.html']},
         {doc: 'post_process#switches', id: 'strling', name: 'STRling', tool: 'UCGD/STRling-nf', kind: 'sv', cond: 'run_strling', desc: 'Short tandem repeats on PolishedCrams. Skipped for ONT. Errors ignored.', out: ['Reports/strling/']},
         {doc: 'post_process#vep-steps', id: 'vep', name: 'VEP', tool: 'VEP 104.3', kind: 'post', cond: 'vep_annotate', desc: 'Newest joint VCF split into 20 Mb shards (10 Mb for large sample lists; callableBed for WES), annotated with CADD, SpliceAI, MaxEntScan, dbscSNV, GeneSplicer and more, then concatenated.', cmd: 'vep --offline --everything --fork 10', out: ['VCF/Complete/<project>_<epoch>.vep.vcf.gz']},
         {doc: 'calypso#which-vcf-is-used', id: 'calypso_pp', name: 'Calypso', tool: 'UCGD/calypso-ucgd', kind: 'post', cond: 'calypso_annotate', desc: 'Runs the CALYPSO entry on the newest unannotated VCF.', out: ['VCF/Complete/*_calypso_final.vcf.gz']},
       ],
+      [
+        {doc: 'post_process#switches', id: 'mqc_mosaic', name: 'Report → Mosaic', tool: 'mosaicist.py', kind: 'post', cond: 'mosaic_upload_multiqc', isNew: true, desc: 'MULTIQC_TO_MOSAIC registers the finished report as a Mosaic project file, skipping it if it is already there. Retried twice, then skipped.', cmd: 'mosaicist.py add_data_file_to_project --skip_existing'},
+      ],
     ],
-    options: ['sequence_design', 'multiqc', 'run_strling', 'vep_annotate', 'calypso_annotate'],
-    outputs: ['Reports/', 'VCF/Complete'],
+    options: ['sequence_design', 'multiqc', 'mosaic_upload_multiqc', 'run_strling', 'vep_annotate', 'calypso_annotate'],
+    outputs: ['Reports/', 'VCF/Complete', 'Mosaic project files'],
     notes: ['Uses the newest *unannotated.vcf.gz (or *phased.vcf.gz for ONT) in VCF/Complete. Move older VCFs aside if needed.'],
   },
   {
@@ -258,6 +270,15 @@ export const ENTRIES = [
   },
 ];
 
+// RNA control cohorts (folders under DiagnosticRNASeq/control_cohort/) -----------------
+export const CONTROL_COHORTS = {
+  whole_blood_local: 'Whole blood · 143 controls sequenced in-house at UCGD. Closest match to UCGD samples.',
+  whole_blood_gtex: 'Whole blood · about 453 controls from the GTEx project. Larger, but another lab’s protocol.',
+  fibroblasts_local: 'Cultured skin fibroblasts · 36 controls sequenced in-house at UCGD.',
+  fibroblasts_gtex: 'Cultured skin fibroblasts · about 304 controls from the GTEx project.',
+  muscle_sra: 'Skeletal muscle · about 35 public controls from NCBI’s Sequence Read Archive.',
+};
+
 export const KINDS = {
   prep: 'Prep',
   qc: 'QC',
@@ -282,11 +303,13 @@ export const CHOOSER = [
 ];
 
 export const WHATS_NEW = [
+  {t: 'RNA: faster HaplotypeCaller with GATK RNA-seq settings', to: '/docs/UCGD-Pipeline/entrypoints/rna#changes-in-december'},
+  {t: 'RNA: fixed Analysis/ folder, CRAM outputs, control cohort from Mosaic', to: '/docs/UCGD-Pipeline/entrypoints/rna#changes-in-december'},
+  {t: 'MultiQC: UCGD QC content, failed-step table, upload to Mosaic', to: '/docs/UCGD-Pipeline/entrypoints/post_process#multiqc-report'},
+  {t: 'Lossless check: short reads only, stops the run on failure', to: '/docs/UCGD-Pipeline/entrypoints/var#short-read-steps-var_process'},
+  {t: 'Every container image pinned; recipes in containers/', to: '/docs/UCGD-Pipeline/entrypoints#containers'},
   {t: 'ONT, PACBIO and CALYPSO entries; VAR dispatches on sequence_design', to: '/docs/UCGD-Pipeline/entrypoints#release-notes'},
-  {t: '--fqf_mode for FASTQ2BAM (module by default, or container)', to: '/docs/UCGD-Pipeline/entrypoints/var#fastqforward-run-mode'},
-  {t: 'Stall watchdog on every FastQforward step', to: '/docs/UCGD-Pipeline/entrypoints/var#fastqforward-run-mode'},
-  {t: 'minimap2 lr:hq preset for the new ONT index', to: '/docs/UCGD-Pipeline/entrypoints/ont#steps'},
-  {t: 'DiagnosticRNASeq RNA workflow with selectable control cohorts', to: '/docs/UCGD-Pipeline/entrypoints/rna#changes-in-this-update'},
+  {t: '--fqf_mode and the FastQforward stall watchdog', to: '/docs/UCGD-Pipeline/entrypoints/var#fastqforward-run-mode'},
 ];
 
 // Homepage cards ---------------------------------------------------------------------

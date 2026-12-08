@@ -15,7 +15,7 @@ Diagnostic processing. `DGN` always runs the short-read workflow (`VAR_PROCESS`)
 
 The steps are the same as the short-read path of [VAR](./var):
 
-input preprocess → fastp QC → FastQforward alignment → lossless check + CRAM → alignstats + goleft → DeepVariant gVCF → GLnexus → peddy + bcftools stats → SV calling (smoove + Manta).
+input preprocess → fastp QC → FastQforward alignment → lossless check (stops the run on failure) + CRAM → alignstats + goleft → DeepVariant gVCF → GLnexus → peddy + bcftools stats → SV calling (smoove + Manta).
 
 The FastQforward changes in this update (`--fqf_mode`, the stall watchdog) apply here too. See [FastQforward run mode](./var#fastqforward-run-mode).
 

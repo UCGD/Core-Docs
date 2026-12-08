@@ -6,7 +6,7 @@ slug: /UCGD-Pipeline/entrypoints
 
 # Entry workflows
 
-Current pipeline version: **`4.30.152`** (December 2026).
+Current pipeline version: **`4.30.152`**, with updates through December 8, 2026.
 
 :::tip Interactive view
 The [Pipeline explorer](/pipeline) shows every entry as a clickable step diagram with a launch-command builder.
@@ -50,7 +50,7 @@ nextflow -log <QUEUE>.log run <project>/Scratch/nextflow/ucgd_main.nf \
   -profile <standard|rna> -resume
 ```
 
-The profile is `rna` for the RNA queue and `standard` for everything else. Because `-resume` is always set, relaunching a failed project restarts from the last cached step. Each project runs from its own `Scratch/nextflow/` folder, which links to the production pipeline code.
+RNA projects also get `--control_cohort <value>` from the Mosaic attribute **RNA control cohort**, and are not launched until it is set. The profile is `rna` for the RNA queue and `standard` for everything else. Because `-resume` is always set, relaunching a failed project restarts from the last cached step. Each project runs from its own `Scratch/nextflow/` folder, which links to the production pipeline code.
 
 ## Profiles
 
@@ -60,12 +60,45 @@ The profile is `rna` for the RNA queue and `standard` for everything else. Becau
 | `rna` | RNA queue | Slurm, 10 retries, `module load ucgd_modules` for every task, pinned Seqera images, binds `$TMPDIR`. |
 | `rna_control_cohort_prep` | With `rna` | Builds a control cohort instead of a diagnostic analysis. |
 
+## Containers
+
+Every container image the pipeline runs is pinned by version tag or digest; no `:latest` tags remain (the FastQforward images are the one exception). The pipeline repository's `containers/` folder holds:
+
+| File | What it is |
+|------|------------|
+| `images.yml` | Every image the pipeline uses, where it comes from and its recipe. Kept in step with the `container =` lines in `ucgd.master.config`. |
+| `build.sh` | Builds, tags and pushes `containers/<tool>/Dockerfile` as `<tool>:<VERSION>-<BUILD>`. It never overwrites a pushed tag and records each digest. |
+| `<tool>/Dockerfile` | One recipe per UCGD image. |
+
+Images come from, in order of preference:
+
+| Source | Tools |
+|--------|-------|
+| **Official images** from the tool's developers | GLnexus (`ghcr.io/dnanexus-rnd/glnexus:v1.4.1`), MultiQC (`multiqc/multiqc:v1.33`), smoove (`brentp/smoove:v0.2.6`) |
+| **BioContainers** (`quay.io/biocontainers`) for single tools | alignstats 0.10, bcftools 1.18, fastp 0.23.4, fastplong 0.2.2, goleft 0.2.4, kallisto 0.45.0, mosdepth 0.3.3, peddy 0.4.8, samtools 1.15.1, Straglr 1.5.1 |
+| **UCGD recipes** where a step needs several tools or no image exists | cramino, Manta, modkit, mosaic, Sniffles2, WhatsHap — pinned by digest until rebuilt with `build.sh` |
+| **Vendor images** | PacBio's `quay.io/pacbio/*`, Seqera Wave images for the RNA steps, and Frameshift's `mosaic-public-utils` (pinned by digest) |
+
+To release a new image: bump `ARG VERSION` (or `ARG BUILD`) in its Dockerfile, run `containers/build.sh <tool>`, copy the printed tag and digest into `images.yml` and `ucgd.master.config`, then test the step before merging. See `containers/README.md` in the pipeline repository.
+
 ## Release notes
 
-### 4.30.152 (December 2026)
+### December 8, 2026
+
+* **RNA:** faster HaplotypeCaller using every core on the node and GATK's RNA-seq settings. See [RNA](./rna.md#changes-in-december).
+
+### December 5–7, 2026
+
+* **RNA:** results go to a fixed `RNASeq/Analysis/` folder grouped by analysis; published alignments are CRAM; the control cohort comes from the required Mosaic attribute **RNA control cohort**, and the run stops early if it is missing or empty; RNA alignstats removed; kallisto accepts single-end reads. See [RNA](./rna.md#changes-in-december).
+* **Lossless check:** short reads only. A failure is retried 3 times, then stops the run, and only BAMs that pass become CRAMs. ONT and PacBio no longer run it. `src/utils/lossless_audit.py` audits existing CRAMs.
+* **QC:** PacBio read QC uses fastplong instead of fastp; `bcftools stats` reports per-sample counts; peddy and goleft retry twice, then skip, and skips are listed in the MultiQC report.
+* **MultiQC:** UCGD custom content, a failed/skipped steps table, software versions and pass/warn/fail General Statistics; the DNA and RNA reports are registered as Mosaic project files (`--mosaic_upload_multiqc`). See [MultiQC report](./post_process.md#multiqc-report).
+* **Containers:** every image pinned; recipes moved to `containers/` with `build.sh` and `images.yml`. See [Containers](#containers).
+
+### 4.30.152 (December 2–4, 2026)
 
 * **New entries:** `ONT`, `PACBIO` and `CALYPSO` join `VAR`, `DGN`, `RNA`, `POST_PROCESS`, `SV`, `JGT` and `MOSAIC`. `VAR` now dispatches to ONT or PacBio processing based on `sequence_design`.
-* **ONT:** minimap2 uses the `lr:hq` preset to match the new index; per-chromosome WhatsHap phasing and haplotagging; Sniffles2, modkit and Straglr added.
+* **ONT:** minimap2 uses the `lr:hq` preset to match the new index; per-chromosome WhatsHap phasing and haplotagging; Sniffles2, modkit and Straglr added. Straglr runs on every ONT project at the STRchive disease loci.
 * **RNA:** new DiagnosticRNASeq-based workflow with selectable control cohorts (`--control_cohort`), HPO-based gene ranking and a control-cohort build profile. `RNA_ALIGNSTATS` publish path fixed; FastQC output now lands inside the run folder.
 * **FastQforward:** new `--fqf_mode` (`module`, the default, or `container`) for `FASTQ2BAM`; `BAM2GVCF` runs from the `srynobio/fastqforward:deepvariant` image (DeepVariant 1.6.1, CPU) with a FIPS workaround for Redwood nodes. See [FastQforward run mode](./var.md#fastqforward-run-mode).
 * **Stall watchdog:** every FastQforward step runs under `scripts/fqf_watchdog.sh`, which kills a run with no progress for `fqf_stall_minutes` (default 45) so Nextflow retries.

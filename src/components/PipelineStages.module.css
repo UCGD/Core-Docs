@@ -38,7 +38,7 @@
   display: inline-flex; align-items: center; gap: 8px;
   font-family: var(--ifm-font-family-monospace); font-size: .8rem; font-weight: 600; color: var(--x-accent);
 }
-.version b, .newBadge {
+.version b {
   font-size: .58rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase;
   padding: 2px 7px; border-radius: 5px; color: #fff;
   background: linear-gradient(135deg, var(--ucgd-blue), var(--ucgd-purple));

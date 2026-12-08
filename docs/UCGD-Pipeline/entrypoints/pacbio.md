@@ -14,9 +14,9 @@ PacBio HiFi processing (`PACBIO_PROCESS`). Queued PacBio projects reach this wor
 ## Steps
 
 1. **PED file** and **input preprocessing**.
-2. **Read QC** (`PACBIO_FASTP`): `--disable_adapter_trimming --disable_length_filtering -q 20 -u 30 -w 4`.
+2. **Read QC** (`FASTPLONG`): `fastplong -i <fastq> -w <≤16> -j -h` per input file, the long-read build of fastp (it replaced PacBio fastp on December 7). Report only; reads are not changed, and non-FASTQ inputs are skipped.
 3. **Alignment** (`PBMM2`): `pbmm2 align --preset HIFI --sort --unmapped --rg <RG>` per read group, then `samtools merge` and index → `<sample>.hifi_reads.bam`.
-4. **Lossless check and CRAM**, then **CRAM QC**.
+4. **CRAM** (`CRAMER`), then **CRAM QC**. There is no lossless check: `lossless_validator2.pl` supports short reads only.
 5. **Variant calling**: DeepVariant (`PACBIO` model, `pacbio_reference`) via FastQforward `BAM2GVCF`, then `GLNEXUS`.
 6. **Structural variants**: `PBSV_DISCOVER` per sample (`--hifi --tandem-repeats <pbsv_bed>`) → `PBSV_CALL` (`--hifi --min-sv-length 20`).
 7. **Phasing** (`HIPHASE`): joint phasing of the GLnexus VCF and haplotagging of every BAM.

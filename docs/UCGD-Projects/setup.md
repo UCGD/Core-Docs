@@ -61,6 +61,7 @@ Each scope attaches its own attribute form. Every attribute listed is required b
 | Tissue type | ✓ | ✓ | ✓ | ✓ | ✓ | | | |
 | Library PCR (PCR-based or PCR-free) | ✓ | ✓ | | ✓ | | | | |
 | Diagnostic type | | ✓ | | | | | | |
+| RNA control cohort | | | | | ✓ | | | |
 
 Several of these attributes change how the data is processed:
 
@@ -68,7 +69,8 @@ Several of these attributes change how the data is processed:
 |-----------|----------------------|
 | Sequence design | Picks the workflow and DeepVariant model. `ONT` and `PacBio` run the long-read workflows; anything else runs the short-read workflow. WGS projects use the UCGD WGS region BED; other designs use the genic region BED. |
 | Library PCR | `PCR-based` → FastQforward runs with `-pcr`; otherwise `-nopcr`. |
-| Tissue type | `Saliva` → alignment seed 26; anything else → 19. For RNA it also names the results folder. |
+| Tissue type | `Saliva` → alignment seed 26; anything else → 19. |
+| RNA control cohort | The control cohort OUTRIDER and LeafCutterMD compare against, for example `whole_blood_local` or `fibroblasts_gtex`; it names a folder of control data and must match the samples' tissue. An RNA project is not launched until it is set. See [available control cohorts](/docs/UCGD-Pipeline/entrypoints/rna#available-control-cohorts). |
 | Reference | `GRCh38` turns on FastQforward annotations (`fqfAnnos = all`). |
 | Pedigree and HPO terms (sample level) | A trio and HPO terms are detected automatically and passed to Calypso. |
 
@@ -91,7 +93,7 @@ The `new_projects` step runs on CHPC and, for each new project:
     ├── Data/      PolishedCrams, HaplotagCrams, HiFiBams, Modkit
     ├── VCF/       Complete, GVCFs, Smoove, Manta, Sniffles, Straglr, PBSV, HiPhase, ParaPhase, TRGT
     ├── Reports/   fastp, alignstats, goleft, peddy, stats, strling, mosaic, runlogs, hiPhase
-    └── RNASeq/    Data (StarBams, Kallisto) and Reports (fastp, alignstats, star, kallisto, rnaqc, leafcutter, outrider)
+    └── RNASeq/    Data/Kallisto and Reports (fastp, alignstats, kallisto, rnaqc); RNA runs add Analysis/
 ```
 
 3. **Sets permissions** on the project (`extra-acl` for the UCGD service accounts) and on `External/` for every project member, based on their Mosaic role.
@@ -151,14 +153,14 @@ Once the task is complete, `queued_projects` prepares the run in `Scratch/nextfl
 
 The project is then sent to its scope-of-work queue (`VAR` and `DGN` → `VAR`; `JGT`, `VRC` and `RNA` → their own queue) and its status is set to **processing**.
 
-`process_projects` takes it from there. It reads the Mosaic sequence design (`ONT` → `--sequence_design ONT`, `PacBio` → `PACBIO`, anything else → `VAR`) and launches:
+`process_projects` takes it from there. It reads the Mosaic sequence design (`ONT` → `--sequence_design ONT`, `PacBio` → `PACBIO`, anything else → `VAR`). For RNA projects it also reads **RNA control cohort** and adds `--control_cohort <value>`; if that attribute is empty, the project is not launched, and the reason is logged and posted to the UCGD notification channel. Then it launches:
 
 ```
 nextflow -log <QUEUE>.log run Scratch/nextflow/ucgd_main.nf \
   -c project.config -params-file ucgd_post_params.yaml \
   -entry <QUEUE> --sequence_design <VAR|ONT|PACBIO> \
   -with-trace UCGD_<QUEUE>_Trace_Report.txt -with-report <QUEUE>_project_report.html \
-  -profile <standard|rna> -resume
+  -profile <standard|rna> -resume [--control_cohort <value>]
 ```
 
 What each entry does is described in [Entry workflows](/docs/UCGD-Pipeline/entrypoints) and shown step by step in the [Pipeline explorer](/pipeline).
@@ -168,7 +170,7 @@ What each entry does is described in [Entry workflows](/docs/UCGD-Pipeline/entry
 A successful run moves through two more queues:
 
 1. **`MOSAIC`** — runs the [`MOSAIC`](/docs/UCGD-Pipeline/entrypoints/mosaic) entry: pedigree, CRAM and VCF stats, and peddy and alignstats files are pushed to the project.
-2. **`POST_PROCESS`** — runs the [`POST_PROCESS`](/docs/UCGD-Pipeline/entrypoints/post_process) entry with the switches in `ucgd_post_params.yaml` (MultiQC, VEP, Calypso, STRling).
+2. **`POST_PROCESS`** — runs the [`POST_PROCESS`](/docs/UCGD-Pipeline/entrypoints/post_process) entry with the switches in `ucgd_post_params.yaml` (MultiQC, VEP, Calypso, STRling). The MultiQC report is registered as a file on the Mosaic project. RNA projects register their own RNA MultiQC report during the RNA run.
 3. **`complete_projects`** — status is set to **complete** and the UCGD core users are emailed for review.
 
 Every launch, success and failure is also posted to the UCGD notification channel.

@@ -95,14 +95,6 @@
 .railActive::before { opacity: 1; }
 .railId { font-family: var(--ifm-font-family-monospace); font-size: .82rem; font-weight: 600; }
 .railTitle { grid-column: 1; font-size: .8rem; color: var(--ucgd-muted); }
-.railItem .newBadge { grid-row: 1 / span 2; grid-column: 2; align-self: center; }
-
-.newBadge {
-  display: inline-block; margin-left: 8px; vertical-align: middle;
-  font-family: var(--ifm-font-family-monospace); font-size: .58rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase;
-  padding: 2px 6px; border-radius: 5px;
-  color: #fff; background: linear-gradient(135deg, var(--ucgd-blue), var(--ucgd-purple));
-}
 
 /* ---------- Panel ---------- */
 .panel {
@@ -351,3 +343,9 @@
 .headLinks a::after { content: " →"; }
 .news li a { color: inherit !important; }
 .news li:hover { border-color: var(--ifm-color-primary); }
+
+.cohortNote {
+  margin: 0; font-size: .78rem; line-height: 1.5; color: var(--ucgd-fg);
+  padding: 8px 10px; border-radius: 8px;
+  background: var(--ucgd-accent-soft); border: 1px solid color-mix(in srgb, var(--ifm-color-primary) 20%, transparent);
+}

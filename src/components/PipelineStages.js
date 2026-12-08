@@ -45,7 +45,6 @@ export default function PipelineStages({tone}) {
                 <li key={e.id} className={`${styles.card} ${styles[`c_${e.color}`]}`}>
                   <div className={styles.cardTop}>
                     <span className={styles.id}>{e.id}</span>
-                    {e.isNew && <span className={styles.newBadge}>New</span>}
                   </div>
                   <Link to={`/pipeline#${e.id}`} className={styles.title}>{e.title}</Link>
                   <p className={styles.blurb}>{c.blurb}</p>
