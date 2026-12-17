@@ -131,6 +131,17 @@ aside.inputs, section.card { border-radius: 14px; box-shadow: var(--shadow); }
 aside.inputs { padding: 22px; gap: 20px; }
 section.card { padding: 24px 26px; }
 @media (max-width: 600px) { section.card { padding: 18px; } aside.inputs { padding: 18px; } }
+/* Input panel floats beside the results and scrolls on its own, so every control stays reachable. */
+@media (min-width: 921px) {
+  aside.inputs {
+    max-height: calc(100vh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line) transparent;
+  }
+}
+.stat.complete .defaults { font-size: .76rem; color: var(--mast-muted); }
+.stat.complete .defaults b { color: var(--mast-fg); font-weight: 600; }
+.stat.complete .defaults .chg { color: var(--brass); }
 fieldset + fieldset { margin-top: 2px; }
 section.card > h2 { font-size: 1.25rem; font-weight: 600; letter-spacing: -0.01em; align-items: center; margin-bottom: 6px; }
 section.card > h2 .n { display: inline-grid; place-items: center; min-width: 30px; height: 22px; padding: 0 6px; border-radius: 999px;
@@ -194,6 +205,17 @@ input[type=text][aria-invalid=true] { border-color: var(--bad); }
 .bk-steps code, .notes code { font-family: var(--mono); font-size: .82rem; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; overflow-wrap: anywhere; }
 pre.bk-out { margin: 12px 0 0; max-height: 460px; overflow: auto; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 10px; padding: 14px; font-family: var(--mono); font-size: .78rem; line-height: 1.5; white-space: pre; }
 footer { border-top: 1px solid var(--line); padding-top: 16px; }
+.terms { padding-block: 18px; }
+.terms dl { margin: 6px 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 22px; }
+@media (max-width: 1100px) { .terms dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .terms dl { grid-template-columns: minmax(0, 1fr); } }
+.term { min-width: 0; }
+.term dt { font-weight: 600; font-size: .86rem; }
+.term dd { margin: 2px 0 0; font-size: .8rem; color: var(--muted); line-height: 1.45; }
+.term.key { grid-column: 1 / -1; background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; }
+.term.key dt { color: var(--accent); font-family: var(--display); font-size: .95rem; }
+.term.key dd { color: var(--fg); font-size: .85rem; max-width: 95ch; }
+#termEgEx { font-weight: 600; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } .btn:hover { transform: none; } }
 </style>
@@ -218,7 +240,7 @@ body { margin: 0; }
 .ucgd-bar .alt:hover { border-color: var(--accent); }
 @media (max-width: 640px) { .ucgd-bar .crumb, .ucgd-bar .alt { display: none; } }
 @media print { .ucgd-bar { display: none; } }
-@media (min-width: 921px) { aside.inputs { top: 66px !important; } }
+@media (min-width: 921px) { aside.inputs { top: 66px !important; max-height: calc(100vh - 78px - env(safe-area-inset-bottom, 0px)) !important; max-height: calc(100dvh - 78px - env(safe-area-inset-bottom, 0px)) !important; } }
 </style>
 </head>
 <body>
@@ -238,7 +260,7 @@ body { margin: 0; }
       <h1><span class="seq">UCGD</span>Genomic Data Storage Estimator</h1>
       <p class="sub">Enter a client's data volume to compare every Amazon S3 storage class, how long it takes to get data back, and what it costs to move data out of AWS.</p>
     </div>
-    <div class="asof">Rates: US East (N. Virginia) / US West (Oregon) · list prices Nov 2026 · editable below</div>
+    <div class="asof">Rates: US East (N. Virginia) / US West (Oregon) · rates checked Dec 17, 2026 · editable below</div>
   </header>
 
   <div class="grid">
@@ -285,14 +307,14 @@ body { margin: 0; }
       <fieldset>
         <legend>Storage term</legend>
         <div class="row2">
-          <label>Months stored<input type="number" id="months" min="1" step="1" value="36"></label>
+          <label>Months stored<input type="number" id="months" min="1" step="1" value="12"></label>
           <label>Service markup %<input type="number" id="markup" min="0" step="any" value="0"></label>
         </div>
       </fieldset>
 
       <fieldset>
         <legend>Compliance</legend>
-        <label class="check"><input type="checkbox" id="phi"> PHI / HIPAA controls</label>
+        <label class="check"><input type="checkbox" id="phi" checked> PHI / HIPAA controls</label>
         <label class="check" id="phiDRLabel"><input type="checkbox" id="phiDR" disabled> Add disaster-recovery copy in another region</label>
         <p class="hint">Adds a customer-managed KMS encryption key, CloudTrail logging of every file read and write, and optionally a second copy in another region stored in Deep Archive. A signed AWS BAA is required and free.</p>
       </fieldset>
@@ -300,14 +322,14 @@ body { margin: 0; }
       <fieldset>
         <legend>Retrieval &amp; egress</legend>
         <div class="row2">
-          <label>% of data retrieved<input type="number" id="retPct" min="0" max="100" step="any" value="100"></label>
+          <label>% of data retrieved<input type="number" id="retPct" min="0" max="100" step="any" value="20"></label>
           <label>Restored copy kept (days)<input type="number" id="restoreDays" min="1" step="1" value="7"></label>
         </div>
         <div class="row2">
           <label>Download speed (Gbps)<input type="number" id="gbps" min="0.01" step="any" value="1"></label>
           <label>Egress spread over (months)<input type="number" id="egMonths" min="1" step="1" value="1"></label>
         </div>
-        <label class="check"><input type="checkbox" id="incEgress" checked> Include egress in complete cost</label>
+        <label class="check"><input type="checkbox" id="incEgress"> Include egress in complete cost</label>
         <label class="check" id="restoreLabel"><input type="checkbox" id="incRestore" checked> Include restore / retrieval in complete cost</label>
         <p class="hint" id="restoreHint">Restore is always included with egress: archived data must be restored, and IA or Glacier Instant data carries a retrieval fee, before it can be downloaded.</p>
         <label class="check"><input type="checkbox" id="freeTier" checked> Apply 100 GB/month free egress</label>
@@ -325,6 +347,26 @@ body { margin: 0; }
         <h2><span class="n">01</span>Summary</h2>
         <p class="lead" id="summaryLead"></p>
         <div class="stats" id="stats"></div>
+      </section>
+
+
+      <section class="card terms" id="termsCard" aria-labelledby="termsHead">
+        <h2 id="termsHead"><span class="n">?</span>Key terms</h2>
+        <dl>
+          <div class="term key">
+            <dt>Egress</dt>
+            <dd>The fee AWS charges to move data <strong>out</strong> of AWS, for example when a client or UCGD downloads files from S3 to CHPC or a lab server. It's charged per GB, whatever storage class the data was in: the first 100 GB a month is free, then about $0.09/GB, getting cheaper above 10 TB. Uploading into S3 is free, and so is moving data to AWS compute in the same region. <span id="termEgEx"></span></dd>
+          </div>
+          <div class="term"><dt>Storage class</dt><dd>The type of S3 storage a file sits in. Cheaper classes cost less per month but charge more, or make you wait, to get data back.</dd></div>
+          <div class="term"><dt>Restore</dt><dd>Glacier Flexible Retrieval and Deep Archive data can't be read until AWS brings it back online. That takes minutes to 48 hours and has its own fee.</dd></div>
+          <div class="term"><dt>Retrieval fee</dt><dd>A per-GB charge for reading data from the cheaper classes (Standard-IA, One Zone-IA, Glacier). S3 Standard and Intelligent-Tiering have none.</dd></div>
+          <div class="term"><dt>Restored copy</dt><dd>A restore makes a temporary readable copy, billed at the S3 Standard rate for the days you keep it (7 by default).</dd></div>
+          <div class="term"><dt>Minimum storage time</dt><dd>Some classes bill a minimum even if data is deleted early: 30 days (IA classes), 90 days (Glacier Instant and Flexible), 180 days (Deep Archive).</dd></div>
+          <div class="term"><dt>Intelligent-Tiering</dt><dd>S3 moves each file to a cheaper tier when it isn't used and back when it is, for a small monitoring fee and no retrieval fees.</dd></div>
+          <div class="term"><dt>PHI / HIPAA controls</dt><dd>Extra protection for patient data: a dedicated encryption key and a log of every file read and write. Needs a signed AWS BAA.</dd></div>
+          <div class="term"><dt>CHPC Pando / Elm</dt><dd>The University's own archive storage. One purchase covers 5 years, with no egress or retrieval fees. Elm is the Protected Environment version for PHI.</dd></div>
+          <div class="term"><dt>Complete cost</dt><dd>Storage for the term plus, depending on the settings, the cost to restore and download the chosen share of the data.</dd></div>
+        </dl>
       </section>
 
       <section class="card">
@@ -590,6 +632,32 @@ body { margin: 0; }
     ];
   }
 
+  // ---------- UCGD defaults ----------
+  const UCGD_DEFAULTS = { months: 12, phi: true, retPct: 20, incEgress: false };
+  function defaultsLine(pctNum, incEg) {
+    const phi = $("phi").checked, mo = Math.max(1, Math.round(num("months")));
+    const item = (txt, isDefault) => '<b>' + txt + '</b> <span class="' + (isDefault ? '' : 'chg') + '">(' + (isDefault ? 'default' : 'changed') + ')</span>';
+    const parts = [
+      item(mo + " month" + (mo === 1 ? "" : "s") + " stored", mo === UCGD_DEFAULTS.months),
+      item("PHI / HIPAA controls " + (phi ? "on" : "off"), phi === UCGD_DEFAULTS.phi),
+      item(pctNum + "% of data retrieved", Math.abs(pctNum - UCGD_DEFAULTS.retPct) < 1e-9),
+      item("egress " + (incEg ? "included" : "not included"), incEg === UCGD_DEFAULTS.incEgress)
+    ];
+    const changed = mo !== UCGD_DEFAULTS.months || phi !== UCGD_DEFAULTS.phi || Math.abs(pctNum - UCGD_DEFAULTS.retPct) > 1e-9 || incEg !== UCGD_DEFAULTS.incEgress;
+    return '<span class="defaults">UCGD defaults: ' + parts.join(' · ') + (changed ? ' · <button type="button" class="linkbtn" id="resetDefaults">Reset to defaults</button>' : '') + '</span>';
+  }
+  function resetDefaults() {
+    $("months").value = UCGD_DEFAULTS.months;
+    $("phi").checked = UCGD_DEFAULTS.phi;
+    $("phiDR").disabled = !UCGD_DEFAULTS.phi; $("phiDR").checked = false;
+    $("phiDRLabel").classList.toggle("locked", !UCGD_DEFAULTS.phi);
+    $("retPct").value = UCGD_DEFAULTS.retPct;
+    $("incEgress").checked = UCGD_DEFAULTS.incEgress;
+    $("incRestore").dataset.prev = "true";
+    if (!$("incRestore").disabled) $("incRestore").checked = true;
+    render();
+  }
+
   // ---------- render ----------
   function render() {
     const gb = totalGB();
@@ -621,6 +689,7 @@ body { margin: 0; }
     const outHead = incEg && incRet ? "Retrieve + egress " + shareHead : incRet ? "Retrieve " + shareHead + " (no egress)" : incEg ? "Egress " + shareHead + " (no restore)" : "Excluded";
     const mk = num("markup");
 
+    $("termEgEx").textContent = "For this estimate, downloading all " + fmtSize(gb) + " to the internet would cost about " + money(egressInternet(gb, egMonths, free)) + " in egress" + (egMonths > 1 ? " (spread over " + egMonths + " months)" : "") + ".";
     $("totalPill").textContent = fmtSize(gb) + " total · " + objects.toLocaleString("en-US") + " objects";
 
     // storage table
@@ -707,6 +776,7 @@ body { margin: 0; }
         : money(pick.total) + ' storage' + (pick.billedMonths > months ? ' (billed at the ' + pick.billedMonths + '-month minimum)' : ' for ' + months + ' month' + (months === 1 ? '' : 's')) +
           (outWhat ? ' + ' + money(pick.outCost) +  ' to ' + outWhat + ' ' + shareTxt : '') +
           (!incRet ? ' · restore excluded' : '') + (!incEg ? ' · egress excluded' : '')) + '</span>' +
+      defaultsLine(pctNum, incEg) +
       '<span class="d hint2">Click a box above or any row in section 02 to change the class' + (pickSel ? ' · <button type="button" class="linkbtn" data-sel="">Show lowest</button>' : '') + '</span></div><span class="v">' + money(pick.total + pick.outCost) + '</span></div>';
 
     // quote text
@@ -781,8 +851,10 @@ body { margin: 0; }
     $("phiDRLabel").classList.toggle("locked", !$("phi").checked);
     render();
   });
-  $("phiDRLabel").classList.add("locked");
+  $("phiDR").disabled = !$("phi").checked;
+  $("phiDRLabel").classList.toggle("locked", !$("phi").checked);
   $("stats").addEventListener("click", (e) => {
+    if (e.target.closest("#resetDefaults")) { resetDefaults(); return; }
     const b = e.target.closest("[data-sel]"); if (!b) return;
     const v = b.dataset.sel || null; pickSel = (v && pickSel === v) ? null : v; render();
   });
@@ -1056,5 +1128,6 @@ body { margin: 0; }
   render();
 })();
 </script>
+
 </body>
 </html>
