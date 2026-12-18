@@ -1,7 +1,7 @@
 import React, {useEffect, useMemo, useState} from 'react';
 import Layout from '@theme/Layout';
 import Link from '@docusaurus/Link';
-import {ENTRIES, KINDS, CHOOSER, WHATS_NEW, PIPELINE_VERSION, PIPELINE_UPDATED_ON, CONTROL_COHORTS} from '../data/entrypoints';
+import {ENTRIES, KINDS, CHOOSER, PIPELINE_VERSION, CONTROL_COHORTS} from '../data/entrypoints';
 import styles from './pipeline.module.css';
 
 const clsx = (...c) => c.filter(Boolean).join(' ');
@@ -330,10 +330,6 @@ export default function PipelineExplorer() {
             <Link to="/docs/UCGD-Projects/setup">Project setup</Link>
             <Link to="/docs/UCGD-Pipeline/entrypoints#release-notes">Release notes</Link>
             <Link to="/docs/UCGD-Pipeline/introduction">Pipeline introduction</Link>
-          </div>
-          <div className={styles.news}>
-            <span className={styles.newsLabel}>Updated {PIPELINE_UPDATED_ON}</span>
-            <ul>{WHATS_NEW.map((w) => <li key={w.t}><Link to={w.to}>{w.t}</Link></li>)}</ul>
           </div>
         </div>
       </header>
